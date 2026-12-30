@@ -1,0 +1,47 @@
+import { h, fill, nextButton, pc } from '../../ui/kit.js';
+import { I } from '../../ui/icons.js';
+const KEYS = ['QWERTZUIOP', 'ASDFGHJKL', '>YXCVBNM<'];
+export default function mount(root, api) {
+  const me = api.me, o = 1 - me;
+  let v = null, cur = '', keyEls = {}, waiting = 0;
+  const grid = h('div.wgrid'), mini = h('div.wmini'), foot = h('div.foot'), kb = h('div.keys', KEYS.map((row) => h('div', [...row].map((k) => keyEls[k] = h('button', { class: k === '>' ? 'wide enter' : k === '<' ? 'wide' : '', 'aria-label': { '>': 'Wort prüfen', '<': 'Löschen' }[k], onclick: () => press(k), svg: k === '<' ? I.del : null }, k === '>' ? 'OK' : k === '<' ? '' : k)))));
+  root.append(h('div.wtop', grid, mini), kb, foot);
+  const can = () => v?.phase === 'play' && !v.solved[me] && v.mine.length < 6 && waiting <= v.mine.length;
+  function press(k) {
+    if (!can()) return;
+    if (k === '<') cur = cur.slice(0, -1);
+    else if (k === '>') {
+      if (cur.length < 5) { api.toast('Es fehlen noch Buchstaben.', 1300); return; }
+      waiting = v.mine.length + 1; api.act({ t: 'guess', w: cur });
+    } else if (cur.length < 5) cur += k;
+    api.play('tap'); paint();
+  }
+  const onKey = (e) => { if (e.ctrlKey || e.metaKey) return; const k = e.key === 'Enter' ? '>' : e.key === 'Backspace' ? '<' : e.key.toUpperCase(); if (keyEls[k]) { e.preventDefault(); press(k); } };
+  addEventListener('keydown', onKey);
+  function paint(flip = -1) {
+    fill(grid, Array.from({ length: 6 }, (_, r) => {
+      const g = v.mine[r], live = r === v.mine.length && v.phase === 'play' && !v.solved[me];
+      return h('div', { class: r === flip ? 'flip' : live && waiting > v.mine.length ? 'sent' : '' }, Array.from({ length: 5 }, (_, i) => h('span', { class: g ? 'm' + g.m[i] : live && cur[i] ? 'typed' : live ? 'live' : '', style: { '--i': i } }, g ? g.w[i] : live ? cur[i] || '' : '')));
+    }));
+    fill(mini, h('small', { class: pc(o) }, api.names[o]), Array.from({ length: 6 }, (_, r) => h('div', Array.from({ length: 5 }, (_, i) => h('span', { class: v.theirs[r] ? 'm' + v.theirs[r].m[i] : '' }, v.theirs[r]?.w?.[i] || '')))));
+    const best = {};
+    v.mine.forEach((g) => [...g.w].forEach((c, i) => { best[c] = Math.max(best[c] ?? 0, g.m[i]); }));
+    for (const [c, el] of Object.entries(keyEls)) if (c !== '<' && c !== '>') el.className = c in best ? 'm' + best[c] : '';
+  }
+  return {
+    destroy() { removeEventListener('keydown', onKey); },
+    update(n, prev) {
+      const fresh = prev && n.round === prev.round && n.mine.length > prev.mine.length;
+      if (prev && n.round !== prev.round) { cur = ''; waiting = 0; }
+      if (fresh || (!prev && n.mine.length)) cur = '';
+      v = n;
+      if (fresh || !prev || n.phase !== prev.phase || n.round !== prev.round || n.theirs.length !== prev.theirs.length) paint(fresh ? n.mine.length - 1 : -1);
+      const show = n.phase === 'show';
+      kb.hidden = show; foot.hidden = !show;
+      if (show) fill(foot, h('p.gain', 'Gesucht war ', h('b', n.word)), h('p.hint', n.won < 0 ? 'Diese Runde geht an niemanden.' : n.won === me ? 'Der Punkt geht an dich!' : `Der Punkt geht an ${api.names[o]}.`), nextButton(api, n.ok, { t: 'next' }));
+      if (show && prev?.phase === 'play') api.play(n.won === me ? 'good' : 'bad');
+      const r = `Wort ${n.round + 1} von 3`;
+      return show ? r : n.solved[me] ? `Geschafft! ${api.names[o]} rät noch …` : n.mine.length >= 6 ? `Warte auf ${api.names[o]} …` : n.solved[o] ? `${api.names[o]} hat es schon!` : r;
+    },
+  };
+}

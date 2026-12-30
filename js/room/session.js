@@ -1,0 +1,212 @@
+// Verbindet Raumlogik und Netz. HostSession führt den Spielstand,
+// GuestSession schickt Aktionen und zeigt den empfangenen Stand.
+
+import { Channel } from '../net/channel.js';
+import { Room } from './room.js';
+import { store } from './store.js';
+import { VERSION, PING_MS, SHAKY_MS, OFFLINE_MS } from '../config.js';
+
+class Session {
+  constructor(code, me, on) {
+    Object.assign(this, { code, me, on });
+    this.peerSeen = 0; this.peerHidden = false; this.peerLeft = false; this.lastLink = '';
+    this.ch = new Channel(code, { onMessage: (m) => this.#receive(m), onState: () => { this.ping(); this.checkLink(); } });
+  }
+
+  start() {
+    this.startedAt = Date.now();
+    this.ch.start();
+    this.timers = [setInterval(() => this.ping(), PING_MS), setInterval(() => this.checkLink(), 500)];
+    this.onVis = () => {
+      if (document.hidden) this.ping();
+      else setTimeout(() => { if (!this.closed) { this.ch.wake(); this.ping(); } }, 250);
+    };
+    this.onNet = () => this.ch.wake(true);
+    document.addEventListener('visibilitychange', this.onVis);
+    window.addEventListener('pageshow', this.onVis);
+    window.addEventListener('online', this.onNet);
+    this.checkLink();
+  }
+
+  ping() { this.ch.send('ping', { r: this.role, i: this.me.id, h: document.hidden, ...this.pingData() }); }
+
+  link() {
+    const age = Date.now() - this.peerSeen;
+    const self = this.ch.online ? 'online' : Date.now() - this.startedAt < 9000 ? 'connecting' : 'offline';
+    let peer = 'none';
+    if (this.peerSeen) peer = this.peerLeft ? 'left' : age > OFFLINE_MS ? 'offline' : this.peerHidden ? 'away' : age > SHAKY_MS ? 'shaky' : 'online';
+    return { self, peer, ago: Date.now() - this.startedAt };
+  }
+
+  checkLink() {
+    const l = this.link(), key = l.self + l.peer + (l.ago > 9000);
+    if (key !== this.lastLink) { this.lastLink = key; this.on.link(l); }
+  }
+
+  seen(m) { this.peerSeen = Date.now(); this.peerHidden = !!m.h; this.peerLeft = false; this.checkLink(); }
+
+  #receive(m) {
+    if (this.closed) return;
+    // Gleiche Rolle und gleiches Gerät: Die Seite ist doppelt offen, der neuere Tab gewinnt.
+    if (m.r === this.role) {
+      if (m.i === this.me.id && m.b > this.ch.boot) this.stop('duplicate');
+      return;
+    }
+    this.receive(m);
+  }
+
+  reconnect() { this.ch.wake(true); this.ping(); }
+  fx(data) { this.ch.send('fx', { r: this.role, i: this.me.id, d: data }); }
+
+  // Beendet die Sitzung wegen eines Problems und meldet es der Oberfläche.
+  stop(problem) { this.close(); this.on.problem(problem); }
+
+  leave() {
+    const done = this.ch.send('bye', { r: this.role, i: this.me.id });
+    this.close(done);
+  }
+
+  close(after = Promise.resolve()) {
+    if (this.closed) return;
+    this.closed = true;
+    this.timers?.forEach(clearInterval);
+    document.removeEventListener('visibilitychange', this.onVis);
+    window.removeEventListener('pageshow', this.onVis);
+    window.removeEventListener('online', this.onNet);
+    after.then(() => setTimeout(() => this.ch.close(), 300));
+  }
+}
+
+export class HostSession extends Session {
+  role = 'h';
+
+  constructor(code, me, on) {
+    super(code, me, on);
+    const saved = store.get('room:' + code);
+    if (saved) {
+      const gap = Date.now() - saved.savedAt;
+      if (saved.game?.s.deadline) saved.game.s.deadline += gap;
+      saved.rev += 100;
+      saved.players[0] = { id: me.id, name: me.name };
+    }
+    this.room = saved ? new Room(saved) : Room.create(code, { id: me.id, name: me.name });
+    this.lastTick = Date.now(); this.sentAt = 0;
+  }
+
+  start() {
+    super.start();
+    this.timers.push(setInterval(() => this.#tick(), 200));
+    this.#save();
+    this.on.view(this.room.view(0));
+  }
+
+  pingData() { return { rev: this.room.d.rev, ep: this.room.d.epoch, v: VERSION }; }
+
+  #tick() {
+    const now = Date.now(), dt = now - this.lastTick;
+    this.lastTick = now;
+    const { peer } = this.link();
+    if (this.room.tick(now, dt, !['online', 'shaky'].includes(peer))) this.#changed();
+  }
+
+  #save() { this.room.d.savedAt = Date.now(); store.set('room:' + this.code, this.room.d); }
+
+  #changed() {
+    this.room.d.rev++;
+    this.#save();
+    this.#broadcast();
+    this.on.view(this.room.view(0));
+  }
+
+  #broadcast() {
+    const d = this.room.d;
+    if (!d.players[1]) return;
+    this.sentAt = Date.now();
+    this.ch.send('state', { r: 'h', i: this.me.id, to: d.players[1].id, rev: d.rev, ep: d.epoch, ack: d.lastK, view: this.room.view(1) });
+  }
+
+  act(a) { if (this.room.act(0, a)) this.#changed(); }
+
+  receive(m) {
+    const d = this.room.d, seat = d.players[1];
+    if (m.t === 'ping' && m.v !== VERSION) { this.ch.send('no', { r: 'h', i: this.me.id, to: m.i, why: 'version' }); this.on.problem('version-peer'); return; }
+    if (!seat || seat.id !== m.i) {
+      if (m.t !== 'ping') return;
+      // Ein neues Gerät darf den Platz übernehmen, wenn der bisherige Gast weg ist
+      // (z. B. Link erst in WhatsApp, dann in Safari geöffnet).
+      if (seat && ['online', 'shaky', 'away'].includes(this.link().peer)) {
+        this.ch.send('no', { r: 'h', i: this.me.id, to: m.i, why: 'full' });
+        return;
+      }
+      d.players[1] = { id: m.i, name: String(m.name || 'Gast').slice(0, 14) };
+      d.lastK = { sid: '', k: 0 };
+      this.seen(m);
+      this.#changed();
+      this.on.joined?.(d.players[1].name);
+      return;
+    }
+    if (m.t === 'bye') { this.peerLeft = true; this.checkLink(); return; }
+    this.seen(m);
+    if (m.t === 'ping') {
+      const name = String(m.name || 'Gast').slice(0, 14);
+      if (name !== seat.name) { seat.name = name; this.#changed(); }
+      else if ((m.ep !== d.epoch || m.rev < d.rev) && Date.now() - this.sentAt > 500) this.#broadcast();
+    } else if (m.t === 'act') {
+      let changed = false, fresh = false;
+      for (const { k, a } of m.list) {
+        if (d.lastK.sid === m.s && k <= d.lastK.k) continue;
+        d.lastK = { sid: m.s, k };
+        fresh = true;
+        if (this.room.act(1, a)) changed = true;
+      }
+      if (changed || fresh) this.#changed(); // auch Abgelehntes bestätigen
+      else this.#broadcast();
+    } else if (m.t === 'fx') this.on.fx(m.d);
+  }
+}
+
+export class GuestSession extends Session {
+  role = 'g';
+  rev = 0; epoch = 0; k = 0; pending = []; sentAt = 0;
+
+  start() {
+    super.start();
+    this.timers.push(setInterval(() => this.#resend(), 400));
+  }
+
+  pingData() { return { rev: this.rev, ep: this.epoch, v: VERSION, name: this.me.name }; }
+
+  act(a) {
+    this.pending.push({ k: ++this.k, a });
+    this.#send();
+  }
+
+  #send() {
+    this.sentAt = Date.now();
+    this.ch.send('act', { r: 'g', i: this.me.id, list: this.pending });
+  }
+
+  // Aktionen wiederholen, bis der Ersteller sie bestätigt.
+  #resend() { if (this.pending.length && this.ch.online && Date.now() - this.sentAt > 1300) this.#send(); }
+
+  receive(m) {
+    if (m.t === 'no') {
+      if (m.to !== this.me.id) return;
+      if (m.why === 'full' && this.view) return;
+      this.stop(m.why);
+      return;
+    }
+    if (m.t === 'bye') { this.peerLeft = true; this.checkLink(); return; }
+    this.seen(m);
+    if (m.t === 'ping') {
+      if (m.v !== VERSION) { this.stop('version'); return; }
+      if (m.rev !== this.rev || m.ep !== this.epoch) this.ping();
+    } else if (m.t === 'state' && m.to === this.me.id) {
+      if (m.ep === this.epoch && m.rev <= this.rev) return;
+      this.rev = m.rev; this.epoch = m.ep;
+      if (m.ack.sid === this.ch.sid) this.pending = this.pending.filter((x) => x.k > m.ack.k);
+      this.view = m.view;
+      this.on.view(m.view);
+    } else if (m.t === 'fx') this.on.fx(m.d);
+  }
+}
