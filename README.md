@@ -69,6 +69,7 @@ Lobby, Punkte, Revanche und Wiederverbinden funktionieren dann von selbst.
 npm install
 npm test                 # Regeln und Bots mit vielen Zufallspartien
 npx playwright install chromium && npm run e2e   # zwei simulierte Handys
+npm run duo                                       # zwei getrennte Browser spielen jedes Spiel online zu Ende
 node tests/server.js     # lokal ausprobieren
 ```
 

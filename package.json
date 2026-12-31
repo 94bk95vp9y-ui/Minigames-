@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "e2e": "node tests/e2e.js"
+    "e2e": "node tests/e2e.js",
+    "duo": "node tests/duo.js"
   },
   "devDependencies": { "aedes": "^2.2.1", "playwright": "*", "ws": "^8.23.4" }
 }
