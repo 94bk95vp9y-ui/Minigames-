@@ -3,7 +3,6 @@
 import { h, fill, timer, nextButton } from '../../ui/kit.js';
 import { I } from '../../ui/icons.js';
 import { store } from '../../room/store.js';
-import { TIME, TURNS } from './rules.js';
 const PAPER = '#fff8ee';
 const COLORS = ['#2b1d33', '#ff5a4e', '#ff9d2e', '#ffd23f', '#3fb667', '#2f9fe0', '#8a5cf0', '#ff8fc0', '#8a5a3b', '#9aa0a8'];
 const SIZES = [10, 24, 56];
@@ -11,7 +10,7 @@ export default function mount(root, api) {
   const me = api.me, o = 1 - me, them = api.names[o];
   let v = null, ops = [], key = '', sent = 0, color = COLORS[0], size = 0, erase = false, active = null, dirty = false;
   const canvas = h('canvas.paper', { width: 900, height: 900 }), g = canvas.getContext('2d');
-  const t = timer(api, TIME), word = h('div.mask'), tools = h('div.tools'), under = h('div.under'), tries = h('div.tries');
+  const t = timer(api, 90000), word = h('div.mask'), tools = h('div.tools'), under = h('div.under'), tries = h('div.tries');
   root.classList.add('top');
   root.append(t.el, word, h('div.fitbox', h('div.fit.paperbox', canvas, tries)), under);
 
@@ -85,7 +84,7 @@ export default function mount(root, api) {
   function layout() {
     const mine = v.drawer === me, k = v.i + v.phase + mine;
     t.el.hidden = v.phase !== 'draw';
-    if (v.phase === 'pick') fill(under, mine ? h('div.stack.full', v.options.map((w, i) => h('button.btn', { onclick: () => api.act({ t: 'pick', o: i }) }, w))) : h('p.hint', 'Gleich geht es los.'));
+    if (v.phase === 'pick') { if (view !== k) fill(under, mine ? h('div.stack.full', v.options.map((w, i) => h('button.btn', { onclick: () => api.act({ t: 'pick', o: i }) }, w)), h('form.guess', { onsubmit: (e) => { e.preventDefault(); const w = e.target.querySelector('input').value.trim(); if (w.length > 1) { document.activeElement?.blur?.(); api.act({ t: 'pick', own: w }); } } }, h('input.field', { placeholder: 'Eigenes Wort …', maxLength: 24, autocomplete: 'off', spellcheck: false, enterkeyhint: 'go', 'aria-label': 'Eigenes Wort' }), h('button.btn', { type: 'submit' }, 'Nehmen'))) : h('p.hint', 'Gleich geht es los.')); }
     else if (v.phase === 'show') fill(under, h('p.gain', v.gain ? (v.drawer === me ? `${them} hat es! +${v.gain}` : `Erraten! +${v.gain}`) : 'Leider nicht erraten'), nextButton(api, v.ok, { t: 'next' }));
     else if (view !== k) { if (mine) { paintTools(); fill(under, tools); } else { fill(under, form, h('button.btn.quiet', { onclick: () => api.act({ t: 'giveup' }) }, 'Aufgeben')); } }
     if (view !== k && v.phase === 'show') document.activeElement?.blur?.();
@@ -100,7 +99,7 @@ export default function mount(root, api) {
       if (d.o && d.f <= ops.length) { for (const op of d.o.slice(ops.length - d.f)) { ops.push(op); run(op); } } else if ((d.f ?? d.n) > ops.length) api.fx({ k: key, need: ops.length });
     },
     update(n, prev) {
-      v = n;
+      v = n; t.total(n.time);
       const k = `${api.code}/${api.seq}/${n.i}`;
       if (k !== key) {
         key = k; active = null; sent = 0; ops = [];
@@ -115,7 +114,7 @@ export default function mount(root, api) {
       fill(tries, n.tries.slice(-4).map((x) => h('span', { class: x.hit ? 'hit' : x.near ? 'near' : '' }, x.near ? `${x.text}: fast!` : x.text)));
       if (prev && n.i === prev.i && n.tries.length && JSON.stringify(n.tries.at(-1)) !== JSON.stringify(prev.tries.at(-1))) api.play(n.tries.at(-1).hit ? 'win' : n.tries.at(-1).near ? 'good' : 'tap');
       if (prev?.phase === 'pick' && n.phase === 'draw') { api.play('turn'); api.buzz(30); }
-      const r = `Bild ${n.i + 1} von ${TURNS}`;
+      const r = `Bild ${n.i + 1} von ${n.total}`;
       return n.phase === 'pick' ? (mine ? 'Such dir ein Wort aus' : `${them} sucht ein Wort aus …`) : n.phase === 'show' ? r : mine ? 'Du zeichnest' : `${them} zeichnet. Rate mit!`;
     },
   };

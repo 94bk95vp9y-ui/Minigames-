@@ -4,45 +4,61 @@ import assert from 'node:assert/strict';
 import { Room } from '../js/room/room.js';
 import { GAMES } from '../js/games/rules.js';
 import { seeded, norm } from '../js/games/util.js';
-import { WORDS } from '../js/games/word/words.js';
-import { marks } from '../js/games/word/rules.js';
+import { WORDS, WORDS6 } from '../js/games/word/words.js';
+import { marks, listFor } from '../js/games/word/rules.js';
 import { worth } from '../js/games/dice/rules.js';
 import { randomFleet, badShips } from '../js/games/ships/rules.js';
 import { DRAW_WORDS } from '../js/games/draw/words.js';
 import { QUIZ } from '../js/games/quiz/questions.js';
 import { QUESTIONS } from '../js/games/know/questions.js';
+import { isWord } from '../js/games/dict.js';
+import { START, legal, apply } from '../js/games/chess/engine.js';
+import { run } from '../js/games/pool/physics.js';
+import { COURSES } from '../js/games/golf/courses.js';
+import { lineAt } from '../js/games/connect/rules.js';
 
 const pick = (r, n) => Math.floor(r() * n);
 // Zufallszug für Spieler p, nur aus dem gebaut, was er sieht.
 const BOTS = {
-  connect: (v, r) => ({ c: pick(r, 7) }),
-  boxes: (v, r) => ({ d: r() < 0.5 ? 'h' : 'v', i: pick(r, 30) }),
-  memory: (v, r) => ({ i: pick(r, 30) }),
-  ships: (v, r) => v.phase === 'place' ? { t: 'place', f: randomFleet(r) } : { t: 'shoot', i: pick(r, 64) },
+  connect: (v, r) => ({ c: pick(r, 7), use: r() < 0.1 ? 'bomb' : r() < 0.1 ? 'block' : undefined }),
+  boxes: (v, r) => ({ d: r() < 0.5 ? 'h' : 'v', i: pick(r, v.h.length) }),
+  memory: (v, r) => ({ i: pick(r, v.cards.length) }),
+  ships: (v, r) => v.phase === 'place' ? { t: 'place', f: randomFleet(r) } : { t: 'shoot', i: pick(r, 100), w: r() < 0.1 ? ['radar', 'torpedo', 'luft'][pick(r, 3)] : undefined },
   dice: (v, r) => { const x = r(); return x < 0.3 ? { t: 'roll' } : x < 0.5 ? { t: 'keep', i: pick(r, 5), on: r() < 0.5 } : { t: 'score', f: pick(r, 13) }; },
   cards: (v, r) => { const x = r(); return x < 0.1 ? { t: 'call' } : x < 0.15 ? { t: 'catch' } : x < 0.25 ? { t: 'draw' } : x < 0.35 ? { t: 'pass' } : { t: 'play', id: v.hand[pick(r, v.hand.length)]?.id, c: pick(r, 4) }; },
-  word: (v, r) => v.phase === 'show' ? { t: 'next' } : { t: 'guess', w: WORDS[pick(r, WORDS.length)] },
-  know: (v, r) => v.step === 'show' ? { t: 'next' } : { t: 'pick', step: v.step, o: pick(r, 4) },
-  quiz: (v, r) => v.phase === 'show' ? { t: 'next', n: v.i } : { t: 'pick', n: v.i, o: pick(r, 4), left: 9999999 },
+  word: (v, r) => { const L = listFor(v.len); return v.phase === 'show' ? { t: 'next' } : { t: 'guess', w: L[pick(r, L.length)] }; },
+  know: (v, r) => v.step === 'show' ? { t: 'next' } : { t: 'pick', step: v.step, o: pick(r, 11) },
+  quiz: (v, r) => v.phase === 'show' ? { t: 'next', n: v.i } : v.phase === 'choose' ? { t: 'cat', c: v.cats[pick(r, 3)] } : r() < 0.1 ? { t: 'joker', k: r() < 0.5 ? 'half' : 'dbl' } : { t: 'pick', n: v.i, o: pick(r, 4), left: 9999999 },
   reaction: (v, r) => v.phase === 'play' ? { t: 'done', n: v.i, v: r() * 2000 } : { t: 'ok', n: v.i },
-  draw: (v, r) => v.phase === 'pick' ? { t: 'pick', o: pick(r, 3) } : v.phase === 'show' ? { t: 'next' } : { t: 'guess', w: DRAW_WORDS[pick(r, DRAW_WORDS.length)] },
-  slf: (v, r) => v.phase === 'judge' ? (r() < 0.2 ? { t: 'veto', n: v.i, i: pick(r, 5), on: r() < 0.5 } : { t: 'next', n: v.i }) : { t: r() < 0.5 ? 'stop' : 'words', n: v.i, w: v.cats.map((c) => v.letter + c), end: r() < 0.3 },
+  draw: (v, r) => v.phase === 'pick' ? (r() < 0.2 ? { t: 'pick', own: 'Eigenes Wort' } : { t: 'pick', o: pick(r, 3) }) : v.phase === 'show' ? { t: 'next' } : { t: 'guess', w: DRAW_WORDS[pick(r, DRAW_WORDS.length)] },
+  slf: (v, r) => v.phase === 'judge' ? (r() < 0.2 ? { t: 'veto', n: v.i, i: pick(r, v.cats.length), on: r() < 0.5 } : { t: 'next', n: v.i }) : { t: r() < 0.5 ? 'stop' : 'words', n: v.i, w: v.cats.map((c) => v.letter + c), end: r() < 0.3 },
+  pool: (v, r) => ({ t: 'shot', dx: pick(r, 2001) - 1000, dy: pick(r, 2001) - 1000, pw: 1 + pick(r, 100), sp: pick(r, 3) - 1, at: r() < 0.5 ? [r() * 100, r() * 200] : undefined }),
+  golf: (v, r) => v.phase === 'show' ? { t: 'next' } : { t: 'hit', dx: pick(r, 2001) - 1000, dy: pick(r, 2001) - 1000, pw: 1 + pick(r, 100) },
+  tanks: (v, r) => r() < 0.3 ? { t: 'move', d: pick(r, 9) - 4 } : { t: 'fire', w: ['shell', 'triple', 'drill', 'big', 'wall', 'heal'][pick(r, 6)], deg: 35 + pick(r, 40), pw: 40 + pick(r, 50) },
+  chess: (v, r) => { const x = r(); if (x < 0.004) return { t: 'giveup' }; if (x < 0.01) return { t: x < 0.007 ? 'draw' : 'nodraw' }; const l = legal(v.pos); return { t: 'move', ...l[pick(r, l.length)] }; },
+  hunt: (v, r) => { if (v.phase === 'show') return { t: 'next' }; const path = [pick(r, v.g.length)]; for (let k = 0; k < 3; k++) path.push(pick(r, v.g.length)); return { t: 'word', n: v.i, path }; },
+  reversi: (v, r) => ({ i: v.can[pick(r, v.can.length)] }),
 };
+const HEAVY = { pool: 12, chess: 12, hunt: 12, golf: 25 };
+const move = (id, v, r) => (v.series?.show ? { t: '_next' } : BOTS[id](v, r));
+// Zufällige Einstellungen, damit alle Modi drankommen
+const someOptions = (id, r) => Object.fromEntries(Object.entries(GAMES[id].options || {}).map(([k, d]) => [k, d.values[pick(r, d.values.length)][0]]));
+const only = process.env.GAMES?.split(',');
 const room = (rng) => { const x = Room.create('TEST22', { id: 'a', name: 'A' }, rng); x.rng = rng; x.d.players[1] = { id: 'b', name: 'B' }; return x; };
 
-for (const id of Object.keys(GAMES)) {
-  test(`${id}: 60 Partien enden mit gültigem Ergebnis`, () => {
+for (const id of Object.keys(GAMES).filter((k) => !only || only.includes(k))) {
+  test(`${id}: Partien enden mit gültigem Ergebnis`, () => {
     const r = seeded(id.length * 7919), x = room(r);
     let now = 1e12; const wins = [0, 0, 0];
-    assert.ok(x.act(0, { t: 'propose', g: id }, now));
+    assert.ok(x.act(0, { t: 'propose', g: id, o: { quatsch: 1 } }, now));
     assert.ok(!x.act(0, { t: 'accept', g: id }, now), 'eigener Vorschlag');
     assert.ok(x.act(1, { t: 'accept', g: id }, now));
-    for (let game = 0; game < 60; game++) {
+    for (let game = 0; game < (HEAVY[id] || 60); game++) {
       let steps = 0;
       while (x.d.phase === 'game') {
-        assert.ok(++steps < 60000, 'Partie endet nicht');
+        assert.ok(++steps < 200000, 'Partie endet nicht');
         const p = pick(r, 2), v = x.view(p, now);
-        x.act(p, { t: 'game', seq: x.d.seq, a: BOTS[id](v.game.v, r) }, now);
+        x.act(p, { t: 'game', seq: x.d.seq, a: move(id, v.game.v, r) }, now);
         now += 250; x.tick(now, 250, false);
         if (steps % 50 === 0) x.d = JSON.parse(JSON.stringify(x.d)); // Neuladen des Erstellers
       }
@@ -50,6 +66,8 @@ for (const id of Object.keys(GAMES)) {
       assert.ok([-1, 0, 1].includes(x.d.result.winner));
       wins[x.d.result.winner + 1]++;
       x.view(0); x.view(1);
+      const R = x.d.result; assert.ok(R.text); for (const w of R.rows || []) { assert.equal(w.length, 3); assert.ok(w.every((k) => k !== undefined && k !== null && !Number.isNaN(k)), w.join()); }
+      if (game % 3 === 2) { x.act(0, { t: 'lobby', seq: x.d.seq }, now); x.act(1, { t: 'propose', g: id, o: someOptions(id, r) }, now); assert.ok(x.act(0, { t: 'accept', g: id }, now)); continue; }
       x.act(0, { t: 'again', seq: x.d.seq }, now);
       assert.equal(x.d.phase, 'result', 'Revanche braucht beide');
       x.act(1, { t: 'again', seq: x.d.seq }, now);
@@ -70,9 +88,10 @@ test('Geheimes bleibt beim Gegner verborgen', () => {
   const g = (p, a) => x.act(p, { t: 'game', seq: x.d.seq, a });
   start('ships'); g(0, { t: 'place', f: randomFleet(seeded(1)) });
   assert.deepEqual(x.view(1).game.v.found, []); assert.equal(x.view(1).game.v.mine, null);
+  start('hunt'); assert.equal(x.view(0).game.v.missed, null); assert.equal(x.view(0).game.v.all, undefined);
   start('word'); assert.equal(x.view(0).game.v.word, null); assert.ok(!JSON.stringify(x.view(0)).includes(x.d.game.s.words[0]));
   start('draw'); const d = x.d.game.s.drawer; g(d, { t: 'pick', o: 0 }); assert.equal(x.view(1 - d).game.v.word, null); assert.ok(x.view(d).game.v.word);
-  start('know'); g(0, { t: 'pick', step: 'answer', o: 2 }); const v = x.view(1).game.v; assert.equal(v.theirs, null); assert.deepEqual(v.done, [true, false]);
+  start('know'); g(0, { t: 'pick', step: 'answer', o: 1 }); const v = x.view(1).game.v; assert.equal(v.theirs, null); assert.deepEqual(v.done, [true, false]);
   start('cards'); assert.equal(typeof x.view(1).game.v.theirs, 'number');
   start('memory'); assert.ok(x.view(0).game.v.cards.every((c) => c === -1));
 });
@@ -80,7 +99,10 @@ test('Pause hält die Spieluhr an', () => {
   const x = room(seeded(5)); let now = 1e12; x.act(0, { t: 'propose', g: 'quiz' }, now); x.act(1, { t: 'accept', g: 'quiz' }, now);
   const left = x.view(0, now).game.left;
   for (let i = 0; i < 200; i++) { now += 200; x.tick(now, 200, true); }
-  assert.equal(x.view(0, now).game.left, left); assert.equal(x.view(0).game.v.phase, 'play');
+  assert.equal(x.view(0, now).game.left, left); assert.equal(x.view(0).game.v.phase, 'choose');
+  now += 1000; x.act(0, { t: 'lobby', seq: x.d.seq }, now); x.act(0, { t: 'propose', g: 'chess', o: { time: 3 } }, now); x.act(1, { t: 'accept', g: 'chess' }, now);
+  for (let i = 0; i < 100; i++) { now += 200; x.tick(now, 200, true); }
+  assert.equal(x.view(0, now).game.left, 180000);
 });
 test('Wortduell: doppelte Buchstaben', () => {
   assert.deepEqual(marks('TASSE', 'SSSSS'), [0, 0, 2, 2, 0]);
@@ -95,6 +117,34 @@ test('Inhalte sind vollständig', () => {
   assert.ok(WORDS.every((w) => /^[A-Z]{5}$/.test(w))); assert.equal(new Set(WORDS).size, WORDS.length);
   assert.equal(new Set(DRAW_WORDS.map(norm)).size, DRAW_WORDS.length);
   for (const [c, q, o] of QUIZ) { assert.ok(c && q); assert.equal(new Set(o).size, 4, q); }
-  for (const [q, o] of QUESTIONS) assert.equal(new Set(o).size, 4, q);
+  for (const q of QUESTIONS) { assert.ok(q.q); if (q.s === 'w') assert.equal(new Set(q.o).size, 4, q.q); }
+  assert.ok(WORDS6.length > 100 && WORDS6.every((w) => /^[A-Z]{6}$/.test(w)));
   for (let i = 0; i < 50; i++) assert.ok(!badShips(randomFleet(seeded(i))).some(Boolean));
+});
+test('Schachregeln: Anzahl der Züge stimmt mit bekannten Werten', () => {
+  const perft = (s, d) => (d ? legal(s).reduce((n, m) => n + perft(apply(s, m), d - 1), 0) : 1);
+  assert.equal(perft(START, 3), 8902);
+  const kiwi = { b: 'r...k..rp.ppqpb.bn..pnp....PN....p..P.....N..Q.pPPPBBPPPR...K..R', w: true, c: 'KQkq', e: -1 };
+  assert.deepEqual([perft(kiwi, 1), perft(kiwi, 2)], [48, 2039]);
+});
+test('Billard: gleicher Stoß ergibt immer dasselbe Bild, nichts verlässt den Tisch', () => {
+  const x = room(seeded(9)); x.act(0, { t: 'propose', g: 'pool' }); x.act(1, { t: 'accept', g: 'pool' });
+  const b = x.d.game.s.r.balls, shot = { dx: 137, dy: -9900, pw: 100, sp: 1 }, a = run(b, shot);
+  assert.deepEqual(a, run(JSON.parse(JSON.stringify(b)), shot));
+  assert.ok(a.balls.every((q) => !q || (q[0] > 0 && q[0] < 100 && q[1] > 0 && q[1] < 200)));
+  assert.ok(a.balls.filter((q, i) => q && b[i] && Math.hypot(q[0] - b[i][0], q[1] - b[i][1]) > 3).length > 8, 'Anstoß verteilt die Kugeln');
+});
+test('Vier gewinnt: Bombe sprengt, Steine rutschen nach; Serien zählen Sätze', () => {
+  const x = room(seeded(4)); x.act(0, { t: 'propose', g: 'connect', o: { wins: 2, mode: 'power' } }); x.act(1, { t: 'accept', g: 'connect' });
+  const s = x.d.game.s, g = (p, a) => x.act(p, { t: 'game', seq: x.d.seq, a }), f = s.r.turn, o = 1 - f;
+  for (const [p, c] of [[f, 0], [o, 1], [f, 0], [o, 1], [f, 0]]) assert.ok(g(p, { c }));
+  assert.ok(g(o, { c: 1, use: 'bomb' })); assert.equal(s.r.b[28], -1); assert.equal(s.r.b[35], f);
+  assert.ok(!lineAt(s.r.b, 35));
+  while (!s.show) { const p = s.r.turn; if (!g(p, { c: p === f ? 5 : 3 })) g(p, { c: p === f ? 6 : 2 }); if (x.d.phase !== 'game') break; }
+  assert.equal(s.w[0] + s.w[1], 1); assert.equal(x.d.phase, 'game');
+  assert.ok(g(0, { t: '_next' })); assert.ok(!g(0, { t: '_next' })); assert.ok(g(1, { t: '_next' })); assert.equal(s.n, 1); assert.equal(s.r.turn, o, 'Beginn wechselt');
+});
+test('Wörterbuch und Bahnen', () => {
+  for (const w of ['HAUS', 'gehen', 'Bär', 'Müll']) assert.ok(isWord(w), w); assert.ok(!isWord('xqz'));
+  assert.equal(COURSES.length, 12);
 });

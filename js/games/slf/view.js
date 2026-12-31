@@ -1,7 +1,6 @@
 import { h, fill, timer, nextButton, pc } from '../../ui/kit.js';
-import { ROUNDS } from './rules.js';
 export default function mount(root, api) {
-  const me = api.me, o = 1 - me, them = api.names[o], t = timer(api, 150000);
+  const me = api.me, o = 1 - me, them = api.names[o], t = timer(api, 180000);
   let v = null, inputs = null, key = '', draft = null;
   const letter = h('div.letter'), body = h('div.slf.scroll'), foot = h('div.foot');
   root.append(h('div.lrow', letter, t.el), body, foot);
@@ -11,9 +10,9 @@ export default function mount(root, api) {
   const refresh = () => { const w = words(), full = w.every(Boolean); inputs.forEach((i, k) => i.classList.toggle('odd', !!w[k] && !starts(w[k]))); stop.disabled = !full || v.phase !== 'write'; };
   const stop = h('button.btn.main', { onclick: () => { api.act({ t: 'stop', n: v.i, w: words() }); stop.disabled = true; } }, 'Stopp!');
   function write() {
-    inputs = v.cats.map((c, k) => h('input.field', { value: v.mine[k], maxLength: 28, autocomplete: 'off', autocapitalize: 'words', spellcheck: false, enterkeyhint: k < 4 ? 'next' : 'done', placeholder: `${v.letter} …`, 'aria-label': c,
+    inputs = v.cats.map((c, k) => h('input.field', { value: v.mine[k], maxLength: 28, autocomplete: 'off', autocapitalize: 'words', spellcheck: false, enterkeyhint: k < v.cats.length - 1 ? 'next' : 'done', placeholder: `${v.letter} …`, 'aria-label': c,
       oninput: () => { refresh(); clearTimeout(draft); draft = setTimeout(() => { if (['write', 'last'].includes(v.phase)) api.act({ t: 'words', n: v.i, w: words() }); }, 1500); },
-      onkeydown: (e) => { if (e.key === 'Enter') { if (k < 4) inputs[k + 1].focus(); else e.target.blur(); } },
+      onkeydown: (e) => { if (e.key === 'Enter') { if (k < v.cats.length - 1) inputs[k + 1].focus(); else e.target.blur(); } },
       onfocus: (e) => setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250) }));
     fill(body, v.cats.map((c, k) => h('label.slfrow', h('span', c), inputs[k])));
     fill(foot, stop); refresh();
@@ -31,14 +30,14 @@ export default function mount(root, api) {
       v = n;
       letter.textContent = n.letter;
       const j = n.phase === 'judge', k = n.i + (j ? 'j' : 'w');
-      t.total(n.phase === 'write' ? 150000 : 12000); t.el.hidden = j;
+      t.total(n.phase === 'write' ? 180000 : 12000); t.el.hidden = j;
       if (!j && key !== k) { key = k; write(); body.scrollTop = 0; }
-      if (j) { if (key !== k) { document.activeElement?.blur?.(); key = k; } judge(); return `Runde ${n.i + 1} von ${ROUNDS}: Vergleicht eure Wörter`; }
+      if (j) { if (key !== k) { document.activeElement?.blur?.(); key = k; } judge(); return `Runde ${n.i + 1} von ${n.total}: Vergleicht eure Wörter`; }
       refresh();
       if (n.phase === 'last' && prev?.phase === 'write') { api.play('bad'); api.buzz([60, 40, 60]); if (n.by !== me) api.toast(`${them} ruft Stopp! Noch 12 Sekunden.`); }
       if (n.phase === 'collect' && !n.sent[me]) { clearTimeout(draft); api.act({ t: 'words', n: n.i, w: words(), end: true }); }
       inputs.forEach((i) => { i.disabled = n.sent[me] || n.phase === 'collect'; });
-      return n.sent[me] ? `Fertig! ${them} schreibt noch …` : n.phase === 'last' ? 'Schnell, letzte Sekunden!' : `Runde ${n.i + 1} von ${ROUNDS}: Alles mit ${n.letter}`;
+      return n.sent[me] ? `Fertig! ${them} schreibt noch …` : n.phase === 'last' ? 'Schnell, letzte Sekunden!' : `Runde ${n.i + 1} von ${n.total}: Alles mit ${n.letter}`;
     },
   };
 }

@@ -23,3 +23,16 @@ export function nextButton(api, ok, act, label = 'Weiter') {
 }
 export const tag = (api, p) => h('span.tag', { class: pc(p) }, p === api.me ? 'Du' : api.names[p]);
 export { h, fill, pc };
+
+// Zeichenfläche in Weltkoordinaten (w x h), scharf auf jedem Display. draw(g) malt neu.
+export function stage2d(w, ht, draw) {
+  const el = h('canvas.fit.canvas', { style: { '--ar': `${w}/${ht}` } }), g = el.getContext('2d');
+  let id = 0, dead = false;
+  const size = () => { const k = Math.min(window.devicePixelRatio || 1, 2.5), cw = Math.round(el.clientWidth * k), ch = Math.round(el.clientHeight * k); if (cw && ch && (el.width !== cw || el.height !== ch)) { el.width = cw; el.height = ch; } };
+  const paint = () => { if (dead || !el.width) return; g.setTransform(el.width / w, 0, 0, el.height / ht, 0, 0); g.clearRect(0, 0, w, ht); draw(g); };
+  const ro = new ResizeObserver(() => { size(); paint(); }); ro.observe(el);
+  const loop = () => { if (dead) return; paint(); id = requestAnimationFrame(loop); };
+  el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  return { el, g, paint, loop, stop() { dead = true; cancelAnimationFrame(id); ro.disconnect(); }, at(e) { const b = el.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * w, (e.clientY - b.top) / b.height * ht]; } };
+}
+export const COL = ['#ff7b67', '#35cdbd'];

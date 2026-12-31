@@ -1,11 +1,13 @@
 import { h, fill, nextButton, pc } from '../../ui/kit.js';
 import { seeded } from '../util.js';
-import { TASKS } from './rules.js';
 const INFO = {
   ampel: ['Ampel', 'Warte auf Türkis, dann sofort tippen. Zu früh verliert!'], ziele: ['Zielscheiben', 'Triff zehn Ziele so schnell du kannst.'],
   folge: ['Der Reihe nach', 'Tippe die Zahlen von 1 bis 12 in der richtigen Reihenfolge.'], farbe: ['Farbchaos', 'Passt das Wort zu seiner Farbe? Sechsmal entscheiden, ein Fehler kostet 2 Sekunden.'],
   zaehlen: ['Zählmeister', 'Wie viele Punkte siehst du? Ein Fehler kostet 3 Sekunden.'], stopp: ['Innere Uhr', 'Stoppe möglichst genau bei 5,00 Sekunden. Die Anzeige verschwindet!'],
   rechnen: ['Kopfrechnen', 'Fünf Aufgaben. Ein Fehler kostet 2 Sekunden.'],
+  merken: ['Leuchtfolge', 'Merk dir die Reihenfolge der Lichter und tippe sie nach. Es werden immer mehr!'], anders: ['Finde den Anderen', 'Ein Feld hat eine etwas andere Farbe. Fünf Runden, ein Fehler kostet 2 Sekunden.'],
+  tippen: ['Tipp-Sturm', 'Tippe so schnell du kannst auf 30.'], pfeile: ['Pfeilgewitter', 'Türkis: Tippe die Pfeilrichtung. Koralle: genau andersherum! Fehler: 1,5 Sekunden.'],
+  halten: ['Volltanken', 'Halte gedrückt und lass genau bei der Markierung los.'], groesser: ['Größer!', 'Tippe immer auf die größere Seite. Acht Runden, ein Fehler kostet 2 Sekunden.'], maulwurf: ['Maulwurf', 'Triff zwölf Maulwürfe. Der Igel tut weh: 2 Sekunden!'],
 };
 const now = () => performance.now();
 const ints = (r) => (a, b) => a + Math.floor(r() * (b - a + 1));
@@ -68,8 +70,42 @@ const RUN = {
     };
     next();
   },
+  merken(box, r, done, api) {
+    const int = ints(r), seq = Array.from({ length: 7 }, () => int(0, 3)), timers = []; let len = 3, pos = 0, open = false, t0 = 0, used = 0, dead = false;
+    const pads = [0, 1, 2, 3].map((k) => { const b = h('button', { class: 'pad k' + k, 'aria-label': `Feld ${k + 1}` }); b.addEventListener('pointerdown', () => { if (!open || dead) return; flash(k); if (seq[pos] !== k) { dead = true; oops(box, api); done((7 - len) * 20000 + 60000 + used, `${len - 1} geschafft`); return; } if (++pos === len) { used += now() - t0; open = false; if (len === 7) done(used); else { len++; timers.push(setTimeout(show, 600)); } } }); return b; });
+    const flash = (k) => { pads[k].classList.add('lit'); api.play(['tap', 'drop', 'tick', 'putt'][k]); timers.push(setTimeout(() => pads[k].classList.remove('lit'), 230)); }, num = h('span.count');
+    const show = () => { pos = 0; num.textContent = `${len} Lichter`; for (let i = 0; i < len; i++) timers.push(setTimeout(() => flash(seq[i]), 300 + i * 420)); timers.push(setTimeout(() => { open = true; t0 = now(); num.textContent = 'Jetzt du!'; }, 300 + len * 420)); };
+    fill(box, num, h('div.pads', pads)); show(); return () => timers.forEach(clearTimeout);
+  },
+  anders(box, r, done, api) {
+    const int = ints(r), t0 = now(); let n = 0, pen = 0;
+    const next = () => { if (n === 5) { done(now() - t0 + pen); return; } const size = 3 + Math.min(3, n), odd = int(0, size * size - 1), hue = int(0, 359), d = 17 - n * 2.4; fill(box, h('span.count', `${n + 1}/5`), h('div.odds', { style: { '--n': size } }, Array.from({ length: size * size }, (_, i) => { const b = h('button', { class: i === odd ? 'odd' : '', 'aria-label': `Feld ${i + 1}`, style: { background: `hsl(${hue} 65% ${i === odd ? 52 + d : 52}%)` } }); b.addEventListener('pointerdown', () => { if (i === odd) { api.play('tap'); n++; next(); } else { pen += 2000; oops(box, api); } }); return b; }))); };
+    next();
+  },
+  tippen(box, r, done, api) { let n = 0, t0 = 0; const b = h('button.lamp.go', '30'); b.addEventListener('pointerdown', () => { if (!n) t0 = now(); n++; b.textContent = 30 - n; b.style.scale = 1 + n / 90; if (n % 5 === 0) api.play('tap'); if (n === 30) done(now() - t0); }); fill(box, h('div.clock', 'Los!'), b); },
+  pfeile(box, r, done, api) {
+    const int = ints(r), t0 = now(), A = ['↑', '→', '↓', '←']; let n = 0, pen = 0;
+    const next = () => { if (n === 8) { done(now() - t0 + pen); return; } const d = int(0, 3), flip = r() < 0.4, want = flip ? (d + 2) % 4 : d; const key = (k) => { const b = h('button.akey', { class: 'a' + k, 'data-ok': k === want ? 1 : 0, 'aria-label': ['hoch', 'rechts', 'runter', 'links'][k] }, A[k]); b.addEventListener('pointerdown', () => { if (k !== want) { pen += 1500; oops(box, api); return; } api.play('tap'); n++; next(); }); return b; }; fill(box, h('span.count', `${n + 1}/8`), h('div.arrow', { class: flip ? 'p0' : 'p1' }, A[d]), h('div.cross', [0, 1, 2, 3].map(key))); };
+    next();
+  },
+  halten(box, r, done, api) {
+    const goal = 45 + r() * 45, speed = 26 + r() * 16; let t0 = 0, id = 0; const f = h('i'), tank = h('div.tankbar', f, h('u', { style: { bottom: `${goal}%` } })), b = h('button.lamp.go', 'Halten'), val = () => (now() - t0) / 1000 * speed, run = () => { f.style.height = `${Math.min(100, val())}%`; if (val() > 101) { end(); return; } id = requestAnimationFrame(run); };
+    const end = () => { if (!t0) return; cancelAnimationFrame(id); const d = Math.abs(val() - goal); t0 = 0; done(d * 1000); }; b.addEventListener('pointerdown', (e) => { if (t0) return; b.setPointerCapture(e.pointerId); t0 = now(); b.textContent = '…'; run(); }); b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); fill(box, h('div.fuel', tank, b)); return () => { t0 = 0; cancelAnimationFrame(id); };
+  },
+  groesser(box, r, done, api) {
+    const int = ints(r), t0 = now(); let n = 0, pen = 0;
+    const term = () => { const k = int(0, 2); if (k === 0) { const a = int(3, 9), b = int(3, 9); return [`${a} · ${b}`, a * b]; } if (k === 1) { const a = int(11, 60), b = int(3, 19); return [`${a} + ${b}`, a + b]; } const a = int(30, 90), b = int(3, 25); return [`${a} − ${b}`, a - b]; };
+    const next = () => { if (n === 8) { done(now() - t0 + pen); return; } let a, b; do { a = term(); b = term(); } while (a[1] === b[1] || Math.abs(a[1] - b[1]) > 18); fill(box, h('span.count', `${n + 1}/8`), h('div.bigger', [[a, b], [b, a]].map(([x, y]) => { const e = h('button', { 'data-ok': x[1] > y[1] ? 1 : 0 }, x[0]); e.addEventListener('pointerdown', () => { if (x[1] > y[1]) api.play('tap'); else { pen += 2000; oops(box, api); } n++; next(); }); return e; }))); };
+    next();
+  },
+  maulwurf(box, r, done, api) {
+    const int = ints(r), t0 = now(); let n = 0, pen = 0, cur = -1, bad = -1; const num = h('span.count', '0/12');
+    const holes = Array.from({ length: 9 }, (_, i) => { const b = h('button.hole', { 'aria-label': `Loch ${i + 1}` }, h('i')); b.addEventListener('pointerdown', () => { if (i === cur) { n++; num.textContent = `${n}/12`; api.play('drop'); api.buzz(12); if (n === 12) { cur = -1; done(now() - t0 + pen); } else next(); } else if (i === bad) { pen += 2000; oops(box, api); next(); } }); return b; });
+    const next = () => { let k; do k = int(0, 8); while (k === cur); cur = k; bad = r() < 0.4 ? (k + int(1, 8)) % 9 : -1; holes.forEach((b, i) => { b.className = `hole${i === cur ? ' up' : i === bad ? ' up bad' : ''}`; b.firstChild.textContent = i === bad ? '🦔' : '🐹'; }); };
+    fill(box, num, h('div.holes', holes)); next();
+  },
 };
-const fmt = (r, k) => r.fail || (k === 'stopp' ? `${(r.v / 1000).toFixed(2).replace('.', ',')} s daneben` : r.v < 2000 ? `${r.v} ms` : `${(r.v / 1000).toFixed(2).replace('.', ',')} s`);
+const fmt = (r, k) => r.fail || (k === 'halten' ? `${(r.v / 1000).toFixed(1).replace('.', ',')} % daneben` : '') || (k === 'stopp' ? `${(r.v / 1000).toFixed(2).replace('.', ',')} s daneben` : r.v < 2000 ? `${r.v} ms` : `${(r.v / 1000).toFixed(2).replace('.', ',')} s`);
 
 export default function mount(root, api) {
   const me = api.me, o = 1 - me;
@@ -92,14 +128,14 @@ export default function mount(root, api) {
     destroy: clear,
     update(v, prev) {
       const [name, text] = INFO[v.k], k = v.i + v.phase + (v.phase === 'play' ? '' : v.ok);
-      const head = `Aufgabe ${v.i + 1} von ${TASKS.length}`;
+      const head = `Aufgabe ${v.i + 1} von ${v.total}${v.final ? ' · zählt doppelt!' : ''}`;
       if (k !== key) {
         key = k;
         if (v.phase !== 'play') clear();
         if (v.phase === 'ready') fill(root, h('div.qbox', h('span.pill', head), h('h2.bigq', name), h('p.lead', text)), nextButton(api, v.ok, { t: 'ok', n: v.i }, 'Bereit'));
         else if (v.phase === 'play') { if (v.done[me]) fill(root, h('p.hint', `Warte auf ${api.names[o]} …`)); else play(v); } else {
           const side = (p, r) => h('div', { class: pc(p) + (v.won === p ? ' best' : '') }, h('div.who', p === me ? 'Du' : api.names[p]), h('div.bigres', fmt(r, v.k)));
-          fill(root, h('div.qbox', h('span.pill', name), h('h2.bigq', v.won < 0 ? 'Genau gleich!' : v.won === me ? 'Punkt für dich!' : `Punkt für ${api.names[o]}!`)), h('div.duel', side(me, v.mine), side(o, v.theirs)), nextButton(api, v.ok, { t: 'ok', n: v.i }));
+          fill(root, h('div.qbox', h('span.pill', name), h('h2.bigq', v.won < 0 ? 'Genau gleich!' : v.won === me ? (v.final ? 'Zwei Punkte für dich!' : 'Punkt für dich!') : `Punkt für ${api.names[o]}!`)), h('div.duel', side(me, v.mine), side(o, v.theirs)), nextButton(api, v.ok, { t: 'ok', n: v.i }));
           if (prev?.phase === 'play') api.play(v.won === me ? 'good' : 'bad');
         }
       }

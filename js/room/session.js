@@ -87,9 +87,12 @@ export class HostSession extends Session {
       const gap = Date.now() - saved.savedAt;
       if (saved.game?.s.deadline) saved.game.s.deadline += gap;
       saved.rev += 100;
+      // Laufende Partien aus älteren Versionen passen nicht mehr zu den Regeln.
+      if (saved.v !== VERSION) Object.assign(saved, { v: VERSION, phase: 'lobby', game: null, result: null, proposal: null, memory: {} });
       saved.players[0] = { id: me.id, name: me.name };
     }
     this.room = saved ? new Room(saved) : Room.create(code, { id: me.id, name: me.name });
+    this.room.d.v = VERSION;
     this.lastTick = Date.now(); this.sentAt = 0;
   }
 

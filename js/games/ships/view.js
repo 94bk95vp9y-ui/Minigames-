@@ -1,73 +1,92 @@
 import { h, fill } from '../../ui/kit.js';
-import { SIZE, cells, badShips, randomFleet, inside } from './rules.js';
-const P = 100 / SIZE;
-const shipEl = (s, cls = '') => h('span.ship', { class: cls, style: { left: `${s.c * P}%`, top: `${s.r * P}%`, width: `${(s.v ? 1 : s.l) * P}%`, height: `${(s.v ? s.l : 1) * P}%` } }, h('i', { class: s.v ? 'v' : '' }));
-const fleetBar = (list, label) => h('div.fleet', h('small', label), list.map((x) => h('span', { class: x.sunk ? 'gone' : '', style: { '--l': x.l } })));
+import { SIZE, FLEET, NAMES, cells, block3, badShips, randomFleet, inside } from './rules.js';
+import { shipSvg } from './art.js';
+const P = 100 / SIZE, WEAPON = { shot: ['Kanone', '●'], radar: ['Radar', '◎'], torpedo: ['Torpedo', '➤'], luft: ['Luftangriff', '✈'] };
+const HELP = { shot: '', radar: 'Zählt Schiffsteile in 3 × 3 Feldern, kostet keinen Zug', torpedo: 'Läuft von links durch die gewählte Reihe', luft: 'Trifft drei Felder nebeneinander' };
+// Das Bild liegt immer waagerecht im Rahmen und wird für senkrechte Schiffe gedreht.
+const shipEl = (s, id, cls = '') => h('span.ship', { class: cls + (s.v ? ' v' : ''), style: { left: `${s.c * P}%`, top: `${s.r * P}%`, width: `${(s.v ? 1 : s.l) * P}%`, height: `${(s.v ? s.l : 1) * P}%`, '--l': s.l } }, h('i', { svg: shipSvg(id, s.l) }));
+const fleetBar = (gone) => h('div.fleet', FLEET.map((l, i) => h('span', { class: gone[i] ? 'gone' : '', title: NAMES[i], style: { '--l': l }, svg: shipSvg(i, l) })));
+const at = (i) => ({ left: `${(i % SIZE) * P}%`, top: `${Math.floor(i / SIZE) * P}%` });
 
 export default function mount(root, api) {
-  let phase = null, fleet = randomFleet(), v = null, enemy, own, sentPlace = false;
-
+  const me = api.me, o = 1 - me;
+  let phase = null, fleet = randomFleet(), v = null, enemy, own, sentPlace = false, arm = 'shot', busy = 0, seen = 0, lock = 0;
   function place() {
-    const grid = h('div.fit.sea.edit'), done = h('button.btn.main', { onclick: () => { sentPlace = true; api.act({ t: 'place', f: fleet }); paint(); } }, 'Fertig');
+    const grid = h('div.fit.sea.edit'), done = h('button.btn.main', { onclick: () => { sentPlace = true; api.act({ t: 'place', f: fleet }); paint(); } }, 'Bereit zum Gefecht');
     const mix = h('button.btn', { onclick: () => { fleet = randomFleet(); api.play('tap'); paint(); } }, 'Neu mischen');
     let drag = null;
     function paint() {
-      const bad = badShips(fleet), ready = v?.ready[api.me] || sentPlace;
-      fill(grid, fleet.map((s, i) => { const el = shipEl(s, (bad[i] ? 'bad ' : '') + (drag?.i === i ? 'drag' : '')); el.dataset.i = i; return el; }));
-      done.disabled = ready || bad.some(Boolean); mix.disabled = ready;
-      done.textContent = ready ? `Warte auf ${api.names[1 - api.me]} …` : 'Fertig';
+      const bad = badShips(fleet), ready = v?.ready[me] || sentPlace;
+      fill(grid, h('div.waves'), fleet.map((s, i) => shipEl(s, i, (bad[i] ? 'bad ' : '') + (drag?.i === i ? 'drag' : ''))));
+      done.disabled = ready || bad.some(Boolean); mix.disabled = ready; done.textContent = ready ? `Warte auf ${api.names[o]} …` : 'Bereit zum Gefecht';
     }
-    const at = (e) => { const b = grid.getBoundingClientRect(); return { r: (e.clientY - b.top) / b.height * SIZE, c: (e.clientX - b.left) / b.width * SIZE }; };
+    const pos = (e) => { const b = grid.getBoundingClientRect(); return { r: (e.clientY - b.top) / b.height * SIZE, c: (e.clientX - b.left) / b.width * SIZE }; };
     grid.addEventListener('pointerdown', (e) => {
-      if (v?.ready[api.me] || sentPlace) return;
-      const q = at(e);
-      let i = fleet.findIndex((s) => cells(s).includes(Math.floor(q.r) * SIZE + Math.floor(q.c)));
-      if (i < 0) i = fleet.findIndex((s) => cells(s).some((k) => Math.hypot(Math.floor(k / SIZE) + 0.5 - q.r, k % SIZE + 0.5 - q.c) < 1));
+      if (v?.ready[me] || sentPlace) return;
+      const q = pos(e); let i = fleet.findIndex((s) => cells(s).includes(Math.floor(q.r) * SIZE + Math.floor(q.c)));
+      if (i < 0) i = fleet.findIndex((s) => cells(s).some((k) => Math.hypot(Math.floor(k / SIZE) + 0.5 - q.r, k % SIZE + 0.5 - q.c) < 1.1));
       if (i < 0) return;
-      grid.setPointerCapture(e.pointerId);
-      drag = { i, dr: q.r - fleet[i].r, dc: q.c - fleet[i].c, moved: false };
-      paint();
+      grid.setPointerCapture(e.pointerId); drag = { i, dr: q.r - fleet[i].r, dc: q.c - fleet[i].c, moved: false }; paint();
     });
     grid.addEventListener('pointermove', (e) => {
       if (!drag) return;
-      const q = at(e), s = fleet[drag.i], lim = (x, m) => Math.max(0, Math.min(m, Math.round(x)));
-      const r = lim(q.r - drag.dr, SIZE - (s.v ? s.l : 1)), c = lim(q.c - drag.dc, SIZE - (s.v ? 1 : s.l));
+      const q = pos(e), s = fleet[drag.i], lim = (x, m) => Math.max(0, Math.min(m, Math.round(x))), r = lim(q.r - drag.dr, SIZE - (s.v ? s.l : 1)), c = lim(q.c - drag.dc, SIZE - (s.v ? 1 : s.l));
       if (r !== s.r || c !== s.c) { s.r = r; s.c = c; drag.moved = true; paint(); }
     });
-    const end = (e) => {
-      if (!drag) return;
-      const s = fleet[drag.i];
-      if (!drag.moved && e.type === 'pointerup') { s.v = !s.v; while (!inside(s)) { if (s.v) s.r--; else s.c--; } api.play('tap'); }
-      drag = null; paint();
-    };
+    const end = (e) => { if (!drag) return; const s = fleet[drag.i]; if (!drag.moved && e.type === 'pointerup') { s.v = !s.v; while (!inside(s)) { if (s.v) s.r--; else s.c--; } api.play('tap'); } drag = null; paint(); };
     grid.addEventListener('pointerup', end); grid.addEventListener('pointercancel', end);
-    fill(root, h('p.hint', 'Schiff ziehen zum Verschieben, antippen zum Drehen.'), h('div.fitbox', grid), h('div.stack.full', done, mix));
+    fill(root, h('p.hint', 'Ziehen verschiebt, Antippen dreht. Schiffe dürfen sich nicht berühren.'), h('div.fitbox', grid), h('div.stack.full', done, mix));
     return paint;
   }
-
   function play() {
-    const hot = [];
-    const g = h('div.fit.sea.enemy', Array.from({ length: 64 }, (_, i) => (hot[i] = h('button.wet', { 'aria-label': `${'ABCDEFGH'[i % 8]}${Math.floor(i / 8) + 1}`, onclick: () => { if (v.turn === api.me && !v.myShots[i]) { hot[i].classList.add('sent'); api.act({ t: 'shoot', i }); } } }))));
-    const shipsLayer = h('div.layer'), bar = h('div'), mineGrid = h('div.sea.mini'), mineBar = h('div');
-    g.append(shipsLayer);
-    fill(root, bar, h('div.fitbox', g), h('div.minerow', mineGrid, h('div.minetext', h('b', 'Deine Flotte'), mineBar)));
-    enemy = { hot, shipsLayer, bar }; own = { mineGrid, mineBar };
+    const hot = [], shoot = (i) => {
+      if (v.turn !== me || lock === v.last?.n + 1 || performance.now() < busy) return;
+      if (arm === 'shot' && v.myShots[i]) return;
+      lock = (v.last?.n || 0) + 1; hot[i].classList.add('sent'); api.act({ t: 'shoot', i, w: arm === 'shot' ? undefined : arm }); arm = 'shot'; arms();
+      setTimeout(() => { lock = 0; hot[i].classList.remove('sent'); }, 1500);
+    };
+    const g = h('div.fit.sea.enemy', h('div.waves'), Array.from({ length: SIZE * SIZE }, (_, i) => (hot[i] = h('button.wet', { 'aria-label': `${'ABCDEFGHIJ'[i % SIZE]}${Math.floor(i / SIZE) + 1}`, onclick: () => shoot(i) }))));
+    const ships = h('div.layer'), marks = h('div.layer'), boom = h('div.layer.top'), bar = h('div.foe'), rack = h('div.arms.sea-arms'), text = h('p.hint.armtext'), mineGrid = h('div.sea.mini'), mineBar = h('div.minetext');
+    g.append(ships, marks, boom);
+    fill(root, bar, h('div.fitbox', g), v.arms ? h('div', rack, text) : null, h('div.minerow', mineGrid, mineBar));
+    enemy = { hot, ships, marks, boom, bar, rack, text }; own = { mineGrid, mineBar, ships: h('div.layer'), marks: h('div.layer'), boom: h('div.layer.top') };
+    fill(mineGrid, h('div.waves'), own.ships, own.marks, own.boom);
   }
-
+  function arms() {
+    if (!v.arms) return;
+    if (arm !== 'shot' && !v.arms[arm]) arm = 'shot';
+    fill(enemy.rack, Object.entries(WEAPON).map(([k, [n, i]]) => { const c = k === 'shot' ? '∞' : v.arms[k]; return h('button', { class: k === arm ? 'on' : '', disabled: !c || v.turn !== me, 'aria-label': `${n}, ${c}`, onclick: () => { arm = k; api.play('tap'); arms(); } }, h('i', i), h('small', c)); }));
+    enemy.text.textContent = arm === 'shot' ? 'Wähle eine Spezialwaffe oder schieß direkt' : `${WEAPON[arm][0]}: ${HELP[arm]}`;
+  }
+  const effect = (layer, i, cls, ms, style) => { const e = h('span.fxs', { class: cls, style: { ...at(i), ...style } }); layer.append(e); setTimeout(() => e.remove(), ms); };
   let paint;
   return {
+    wait: () => Math.max(0, busy - performance.now()),
     update(n, prev) {
       v = n;
       if (phase !== n.phase) { phase = n.phase; if (phase === 'place') paint = place(); else play(); }
-      if (phase === 'place') { paint(); return n.ready[api.me] ? 'Deine Flotte ist bereit' : 'Stelle deine Flotte auf'; }
-      const o = 1 - api.me;
-      n.myShots.forEach((x, i) => { enemy.hot[i].className = `wet${x === 1 ? ' miss' : x === 2 ? ' hit' : ''}${n.last?.p === api.me && n.last.i === i ? ' last' : ''}`; });
-      fill(enemy.shipsLayer, n.found.map((s) => shipEl(s, s.sunk ? 'sunk' : 'ghost')));
-      fill(enemy.bar, fleetBar(n.left[o], `Flotte von ${api.names[o]}`));
-      fill(own.mineGrid, n.mine.map((s) => shipEl(s)), n.hitsOnMe.map((x, i) => x ? h('span.shot', { class: (x === 2 ? 'hit' : 'miss') + (n.last?.p === o && n.last.i === i ? ' last' : ''), style: { left: `${(i % 8) * P}%`, top: `${Math.floor(i / 8) * P}%` } }) : null));
-      fill(own.mineBar, fleetBar(n.left[api.me], 'Noch übrig'));
-      if (prev && n.last && JSON.stringify(prev.last) !== JSON.stringify(n.last)) { api.play(n.last.sunk ? 'win' : n.last.hit ? 'good' : 'drop'); if (n.last.hit) api.buzz(40); }
-      if (n.turn === api.me && n.last?.p === api.me && n.last.hit) return n.last.sunk ? 'Versenkt! Nochmal!' : 'Treffer! Nochmal!';
+      if (phase === 'place') { paint(); return n.ready[me] ? 'Deine Flotte ist bereit' : 'Stelle deine Flotte auf'; }
+      const l = n.last, fresh = prev && l && l.n !== seen; seen = l?.n || 0; lock = 0;
+      const show = () => {
+        if (v !== n) return;
+        n.myShots.forEach((x, i) => { enemy.hot[i].className = `wet${x === 1 ? ' miss' : x === 2 ? ' hit' : ''}${l?.p === me && [...l.hits, ...l.miss].includes(i) ? ' last' : ''}`; });
+        fill(enemy.ships, n.found.map((s) => shipEl(s, s.id, s.sunk ? 'sunk' : 'ghost')));
+        fill(enemy.marks, n.scans.map((s) => { const c = block3(s.i), a = c[0], w = c.at(-1) % SIZE - a % SIZE + 1, hh = Math.floor(c.at(-1) / SIZE) - Math.floor(a / SIZE) + 1; return h('span.scan', { style: { ...at(a), width: `${w * P}%`, height: `${hh * P}%` } }, h('b', s.n)); }));
+        fill(own.marks, n.hitsOnMe.map((x, i) => (x ? h('span.shot', { class: (x === 2 ? 'hit' : 'miss') + (l?.p === o && [...l.hits, ...l.miss].includes(i) ? ' last' : ''), style: at(i) }) : null)));
+      };
+      fill(own.ships, n.mine.map((s, i) => shipEl(s, i, n.gone[me][i] ? 'sunk' : '')));
+      fill(enemy.bar, h('small', `Flotte von ${api.names[o]}`), fleetBar(n.gone[o])); fill(own.mineBar, h('b', 'Deine Flotte'), fleetBar(n.gone[me]), h('small', `Treffer: du ${n.acc[me]} %, ${api.names[o]} ${n.acc[o]} %`)); arms();
+      if (!fresh) { show(); return; }
+      const layer = l.p === me ? enemy.boom : own.boom, all = [...l.hits, ...l.miss].sort((a, b) => a - b);
+      if (l.k === 'radar') { effect(layer, l.i, 'sweep', 1300); api.play('radar'); busy = performance.now() + 700; setTimeout(show, 700); if (l.p === o) api.toast(`${api.names[o]} setzt das Radar ein`, 1500); return l.p === me ? 'Radar läuft …' : undefined; }
+      const step = l.k === 'torpedo' ? 90 : l.k === 'luft' ? 160 : 0, lead = l.k === 'shot' ? 260 : 420; api.play(l.k === 'torpedo' ? 'splash' : 'shoot');
+      if (l.k === 'torpedo') effect(layer, Math.floor(l.i / SIZE) * SIZE, 'torp', lead + step * all.length + 60, { '--n': all.length, '--t': `${lead + step * all.length}ms` });
+      if (l.k === 'luft') effect(layer, Math.floor(l.i / SIZE) * SIZE, 'plane', 1100);
+      if (l.k === 'shot') effect(layer, l.i, 'shell', lead);
+      all.forEach((i, k) => setTimeout(() => { const hit = l.hits.includes(i); effect(layer, i, hit ? 'bang' : 'splash', 800); if (hit) { api.play('boom'); api.buzz(l.p === o ? [40, 30, 60] : 40); } else if (l.k !== 'torpedo' || k === all.length - 1) api.play('splash'); }, lead + k * step));
+      busy = performance.now() + lead + all.length * step + (l.sunk.length ? 700 : 250);
+      setTimeout(() => { show(); if (l.sunk.length) { api.toast(`${l.p === me ? NAMES[l.sunk[0]] : `Dein ${NAMES[l.sunk[0]]}`} versenkt!${l.gift && l.p === me ? ` Du bekommst: ${WEAPON[l.gift][0]}` : ''}`, 2300); if (l.p === me) api.play('win'); } }, lead + all.length * step + 120);
+      if (n.turn === me && l.p === me && l.hits.length) return l.sunk.length ? 'Versenkt! Nochmal!' : 'Treffer! Nochmal!';
     },
   };
 }

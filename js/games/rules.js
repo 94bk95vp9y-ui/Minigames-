@@ -11,5 +11,11 @@ import dice from './dice/rules.js';
 import cards from './cards/rules.js';
 import quiz from './quiz/rules.js';
 import slf from './slf/rules.js';
+import pool from './pool/rules.js';
+import golf from './golf/rules.js';
+import tanks from './tanks/rules.js';
+import chess from './chess/rules.js';
+import hunt from './hunt/rules.js';
+import reversi from './reversi/rules.js';
 
-export const GAMES = { connect, know, reaction, draw, ships, memory, word, boxes, dice, cards, quiz, slf };
+export const GAMES = { connect, know, reaction, draw, ships, memory, word, boxes, dice, cards, quiz, slf, pool, golf, tanks, chess, hunt, reversi };

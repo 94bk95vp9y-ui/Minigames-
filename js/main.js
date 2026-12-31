@@ -5,7 +5,9 @@ import { play, buzz, sound, setSound } from './ui/sound.js';
 import { store } from './room/store.js';
 import { HostSession, GuestSession } from './room/session.js';
 import { SoloSession } from './room/solo.js';
-import { LIST, META } from './games/index.js';
+import { LIST, META, CATS } from './games/index.js';
+import { optionText, cleanOptions } from './games/util.js';
+import { gameStats, rank, level, record } from './room/profile.js';
 import { newCode, cleanCode, CODE_LENGTH } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,7 +16,7 @@ const app = $('app'), layer = $('layer');
 const me = { id: store.get('id') || crypto.randomUUID(), name: store.get('name') || '' };
 store.set('id', me.id);
 
-let session = null, view = null, link = null, screen = null, game = null, resultAt = 0, wake = null;
+let session = null, view = null, link = null, screen = null, game = null, resultAt = 0, wake = null, prize = null;
 
 // ---------- Größe: Tastatur und Browserleisten ----------
 const vv = window.visualViewport;
@@ -65,17 +67,18 @@ function soundButton() {
 }
 // Plätze der Spielsteine: links %, oben %, Drehung. Obere Hälfte koralle, untere türkis.
 const SPOTS = [[13, 17, -12], [37, 11, 8], [62, 16, -6], [88, 27, 12], [18, 37, 9], [52, 29, -10], [44, 73, 9], [89, 63, -9], [12, 73, 10], [36, 89, -8], [62, 88, 7], [86, 87, -12]];
+const shift = Math.floor(Math.random() * LIST.length); // bei jedem Besuch andere Spielsteine
 function title() {
   sheet(null);
   const last = store.get('last');
-  const tiles = LIST.map((id, i) => {
-    const [x, y, r] = SPOTS[i % SPOTS.length];
+  const tiles = SPOTS.map(([x, y, r], i) => {
+    const id = LIST[(i * 7 + shift) % LIST.length];
     const t = h('button.tile', { tabIndex: -1, 'aria-hidden': 'true', style: { left: `${x}%`, top: `${y}%`, '--r': `${r}deg`, '--i': i }, onclick: () => { play('drop'); buzz(10); t.classList.remove('hop'); void t.offsetWidth; t.classList.add('hop'); } }, h('span', { svg: META[id].icon }));
     return t;
   });
   screen = null;
   setScreen('title', () => ({
-    el: h('section.title', h('div.splash', h('div.half.a'), h('div.half.b'), tiles, h('div.logo', h('h1', 'Revanche!'), h('p', `${LIST.length} Minispiele. Ein Duell.`)), soundButton()),
+    el: h('section.title', h('div.splash', h('div.half.a'), h('div.half.b'), tiles, h('div.logo', h('h1', 'Revanche!'), h('p', `${LIST.length} Spiele. Ein Duell.`)), soundButton()),
       h('div.stack.menu',
         last && h('button.btn.main', { onclick: () => (me.name ? enter(last.code) : lobbyDoor()) }, last.with ? `Weiter gegen ${last.with}` : 'Letzten Raum öffnen'),
         h('button.btn', { class: last ? '' : 'main', onclick: () => { play('tap'); lobbyDoor(); } }, last ? 'Neuer Raum' : 'Zu zweit spielen'),
@@ -115,7 +118,7 @@ function lobbyDoor(invite = '') {
 
 // ---------- Üben gegen den Bot ----------
 function solo() {
-  play('tap'); clearHash();
+  play('tap'); clearHash(); picked = null; lobbyTop = 0;
   view = null; link = null; screen = null;
   session = new SoloSession(me, { view: onView, link: (l) => { link = l; }, fx: onFx });
   if (location.hostname === 'localhost') window.__session = session;
@@ -177,15 +180,20 @@ function onView(v) {
   const old = view;
   view = v;
   if (v.players[1] && !session?.solo) store.set('last', { code: v.code, with: v.players[1 - v.me].name });
-  if (v.phase === 'result' && old?.phase !== 'result') {
-    resultAt = Date.now() + (old ? 1900 : 0);
-    setTimeout(render, resultAt - Date.now() + 20);
-    if (old) setTimeout(() => { if (view?.phase !== 'result') return; const w = view.result.winner; play(w === v.me ? 'win' : w < 0 ? 'good' : 'lose'); if (w === v.me) { confetti(); buzz([30, 60, 30]); } }, 700);
-  }
+  const ended = v.phase === 'result' && old?.phase !== 'result', set = v.game?.v.series?.show && !(old?.seq === v.seq && old.game?.v.series?.show);
+  if (ended || set) resultAt = Infinity; // bis feststeht, wie lange die letzte Bewegung noch läuft
   if (v.proposal && v.proposal.by !== v.me && !old?.proposal) { play('turn'); buzz(25); }
   if (old?.proposal?.by === v.me && !v.proposal && v.phase === 'lobby' && !session.cancelled) toast(`${other()} möchte lieber etwas anderes.`);
   if (session) session.cancelled = false;
   render();
+  if (!ended && !set) return;
+  const ms = old ? Math.max(1900, (game?.inst.wait?.() || 0) + 900) : 0;
+  resultAt = Date.now() + ms;
+  setTimeout(render, ms + 20);
+  if (!ended) return;
+  const m = v.me, w = v.result.winner, id = v.game.id;
+  prize = record(`${v.code}/${session.solo ? session.born : v.epoch}/${v.seq}`, id, m, v.result, { solo: !!session.solo, low: !!META[id].best?.[2] });
+  if (old) setTimeout(() => { if (view?.phase !== 'result' || view.seq !== v.seq) return; play(w === m ? 'win' : w < 0 ? 'good' : 'lose'); if (w === m) { confetti(); buzz([30, 60, 30]); } if (prize?.fresh.length) setTimeout(() => play('badge'), 900); }, ms - 900);
 }
 
 function render() {
@@ -226,15 +234,49 @@ function linkText() {
 }
 
 // ---------- Lobby ----------
+const look = (id) => { const [a, b, c] = META[id].look; return { '--g1': a, '--g2': b, '--ga': c }; };
+let lobbyTop = 0;
+const bar = (part) => h('div.xp', h('i', { style: { width: `${Math.round(part * 100)}%` } }));
+function levelBar() { const { l, part } = level(), n = LIST.reduce((k, id) => k + gameStats(id).feats.length, 0), all = LIST.reduce((k, id) => k + Object.keys(META[id].feats).length, 0); return h('div.levelbar', h('b.lvl', l), h('div', h('span', `Stufe ${l}`), bar(part)), h('span.medals', h('i', { svg: I.trophy }), `${n}/${all}`)); }
+function strength() { // Spielstärke von Robo
+  const T = ['Robo: leicht', 'Robo: mittel', 'Robo: schwer'], b = h('button.pill', { onclick: () => { session.level = (session.level + 1) % 3; store.set('robo', session.level); b.textContent = T[session.level]; play('tap'); } }, T[session.level]);
+  return b;
+}
+
+// ---------- Eigene Seite jedes Spiels ----------
+const chosen = (id) => cleanOptions(META[id].options, store.get('opt:' + id) || {});
+function hub(id) {
+  const mt = META[id], st = gameStats(id), rk = rank(st.xp), t = view.tally[id] || [0, 0], m = view.me, o = 1 - m, opt = chosen(id);
+  const pick = (k, v) => { opt[k] = v; store.set('opt:' + id, opt); };
+  const go = () => {
+    if (link?.peer !== 'online' && link?.peer !== 'shaky') { toast(linkText() || 'Keine Verbindung'); return; }
+    play('good'); session.act({ t: 'propose', g: id, o: opt });
+    if (!session.solo) { sheet('sent', () => [h('span.ico', { svg: mt.icon }), h('h2', `${mt.name}?`), h('p.hint.dots', `Warte auf ${other()}`)]); }
+  };
+  const fact = (n, l) => h('div', h('b', n), h('small', l));
+  setScreen('hub:' + id, () => ({ el: h('section.hub', { class: 'g-' + id, style: look(id) },
+    h('div.hubscroll.scroll',
+      h('header.hero', h('div.topline', h('button.round', { 'aria-label': 'Zurück zur Lobby', svg: I.back, onclick: () => { picked = null; play('tap'); render(); } }), h('span.pill', `Rang: ${rk.name}`), soundButton()),
+        h('div.art', { 'aria-hidden': 'true' }, [0, 1, 2, 3, 4].map((i) => h('span', { style: { '--i': i }, svg: mt.icon }))), h('h1', mt.name), h('p', mt.tagline)),
+      h('div.hubbody',
+        h('div.record', h('div.p' + m, h('small', 'Du'), h('b', t[m])), h('span', t[0] + t[1] ? 'Siege' : 'Noch kein Duell'), h('div.p' + o, h('small', other()), h('b', t[o]))),
+        Object.entries(mt.options).map(([k, d]) => { const row = h('div.seg', { role: 'group', 'aria-label': d.label }, d.values.map(([v, text]) => h('button', { class: opt[k] === v ? 'on' : '', 'aria-pressed': String(opt[k] === v), onclick: (e) => { pick(k, v); play('tap'); [...row.children].forEach((x) => { x.classList.toggle('on', x === e.currentTarget); x.setAttribute('aria-pressed', String(x === e.currentTarget)); }); } }, text))); return h('div.optrow', h('label', d.label), row); }),
+        h('div.rankbox', h('div', h('b', rk.name), h('small', rk.next ? `noch ${rk.left} bis ${rk.next}` : 'Höchster Rang erreicht')), bar(rk.part), h('div.facts', fact(st.n, 'Duelle'), fact(st.w, 'Siege'), fact(st.top, 'Siegesserie'), mt.best && fact(st.best === null ? '–' : `${st.best}${mt.best[1] === '%' ? ' %' : ''}`, mt.best[0] + (mt.best[2] ? ' (ms)' : '')))),
+        h('h2', 'Abzeichen'), h('div.badges', Object.entries(mt.feats).map(([f, [n, d]]) => { const got = st.feats.includes(f); return h('div.badge', { class: got ? 'got' : '' }, h('i', { svg: got ? I.trophy : I.lock }), h('div', h('b', n), h('small', d))); })),
+        h('h2', 'So geht’s'), h('ol.how', mt.rules.map((x) => h('li', h('span', x)))))),
+    h('div.hubfoot', h('button.btn.main', { onclick: go }, session.solo ? 'Spielen' : `${other()} herausfordern`))) }));
+}
 function renderLobby() {
   closeGame();
+  if (picked) { hub(picked); return; }
   const s = setScreen('lobby', () => {
     const head = h('div.versus'), line = h('div.linkline'), tallies = {};
-    const list = h('div.grid.scroll', LIST.map((id) => {
-      const m = META[id];
-      return h('button.gcard', { onclick: () => detail(id) }, h('span.ico', { svg: m.icon }), h('h3', m.name), h('p', m.tagline), tallies[id] = h('span.tally'));
-    }), h('button.gcard.wide', { onclick: () => detail(LIST[Math.floor(Math.random() * LIST.length)]) }, h('span', { svg: I.dice }), session.solo ? 'Such eins für mich aus' : 'Such eins für uns aus'));
-    return { head, line, tallies, el: h('section.screen.lobby', h('div.topline', h('button.round', { 'aria-label': 'Raum verlassen', svg: I.close, onclick: askLeave }), session.solo ? h('span.pill', 'Übungsmodus') : h('button.btn.quiet', { onclick: share, style: { width: 'auto' } }, `Raum ${view.code}`), soundButton()), head, line, list) };
+    const card = (id) => { const m = META[id]; return h('button.gcard', { style: look(id), onclick: () => detail(id) }, h('span.ico', { svg: m.icon }), h('h3', m.name), h('p', m.tagline), tallies[id] = h('span.tally')); };
+    const list = h('div.grid.scroll', levelBar(), Object.entries(CATS).map(([c, name]) => [h('h2.cat', name), LIST.filter((id) => META[id].cat === c).map(card)]),
+      h('button.gcard.wide', { onclick: () => detail(LIST[Math.floor(Math.random() * LIST.length)]) }, h('span', { svg: I.dice }), session.solo ? 'Such eins für mich aus' : 'Such eins für uns aus'));
+    list.addEventListener('scroll', () => { lobbyTop = list.scrollTop; }, { passive: true });
+    requestAnimationFrame(() => { list.scrollTop = lobbyTop; });
+    return { head, line, tallies, el: h('section.screen.lobby', h('div.topline', h('button.round', { 'aria-label': 'Raum verlassen', svg: I.close, onclick: askLeave }), session.solo ? strength() : h('button.btn.quiet', { onclick: share, style: { width: 'auto' } }, `Raum ${view.code}`), soundButton()), head, line, list) };
   });
   const m = view.me, o = 1 - m, ok = link?.peer === 'online' && link.self === 'online';
   const side = (p) => h('div', { class: pc(p) }, h('div.who', view.players[p].name), h('div.score', view.score[p]));
@@ -246,10 +288,11 @@ function renderLobby() {
 
 let picked = null, asking = false;
 function detail(id) { play('tap'); picked = id; render(); }
+const tagText = (id, o) => optionText(META[id].options, o).join(' · ');
 function askLeave() { asking = true; render(); }
 
 function renderSheets() {
-  const close = () => { picked = null; asking = false; render(); };
+  const close = () => { asking = false; render(); };
   if (!view || !view.players[1]) { sheet(null); return; }
   const o = other(), gone = ['offline', 'left', 'none'].includes(link?.peer) || link?.self === 'offline';
 
@@ -272,33 +315,35 @@ function renderSheets() {
   }
   if (view.phase === 'result') {
     if (Date.now() < resultAt) { sheet(null); return; }
-    const w = view.result.winner, m = view.me, pts = view.game.v.points;
+    const w = view.result.winner, m = view.me;
     sheet('result' + view.seq + view.again, () => {
-      const side = (p) => h('div', { class: pc(p) }, h('div.who', view.players[p].name), h('div.num', view.score[p]), pts && h('small', `Spiel: ${pts[p]}`));
+      const side = (p) => h('div', { class: pc(p) }, h('div.who', view.players[p].name), h('div.num', view.score[p])), id = view.game.id, mt = META[id], pz = prize;
       return [h('h2', w < 0 ? 'Unentschieden!' : w === m ? 'Du gewinnst!' : `${o} gewinnt!`), h('p.hint', view.result.text),
         h('div.final', side(m), h('span.hint', 'Gesamt'), side(1 - m)),
+        view.result.rows && h('table.rows', view.result.rows.map((x) => h('tr', h('td', { class: pc(m) }, x[1 + m]), h('th', x[0]), h('td', { class: pc(1 - m) }, x[2 - m])))),
+        pz && h('div.prize', h('div', h('b', `+${pz.xp} Erfahrung`), h('small', pz.up ? `Neuer Rang: ${pz.up}!` : pz.level ? `Stufe ${pz.level} erreicht!` : pz.streak > 1 ? `${pz.streak} Siege in Folge` : pz.rank.name)), bar(pz.rank.part),
+          pz.record !== null && h('p.new', `Neuer Rekord: ${pz.record} ${mt.best[1]}`), pz.fresh.map((f) => h('p.new', h('i', { svg: I.trophy }), `Abzeichen: ${mt.feats[f][0]}`))),
         h('button.btn.main', { disabled: view.again[m], onclick: () => session.act({ t: 'again', seq: view.seq }) }, view.again[m] ? `Warte auf ${o} …` : view.again[1 - m] ? 'Revanche annehmen' : 'Revanche'),
         view.again[1 - m] && !view.again[m] && h('p.hint', `${o} will eine Revanche!`),
         h('button.btn', { onclick: () => session.act({ t: 'lobby', seq: view.seq }) }, 'Zur Lobby')];
     }, { soft: true });
     return;
   }
+  const se = view.phase === 'game' && view.game.v.series;
+  if (se?.show) {
+    if (Date.now() < resultAt) { sheet(null); return; }
+    const m = view.me, w = se.show.winner, side = (p) => h('div', { class: pc(p) }, h('div.who', view.players[p].name), h('div.num', se.w[p]), h('small', `+${se.show.gain[p]}`));
+    sheet(`set${view.seq}/${se.n}/${se.ok}`, () => [h('h2', w < 0 ? 'Dieser Satz geht an niemanden' : w === m ? 'Satz für dich!' : `Satz für ${o}!`), h('p.hint', se.show.text), h('div.final', side(m), h('span.hint', `bis ${se.need}`), side(1 - m)),
+      h('button.btn.main', { disabled: se.ok[m], onclick: () => session.act({ t: 'game', seq: view.seq, a: { t: '_next' } }) }, se.ok[m] ? `Warte auf ${o} …` : 'Nächster Satz')], { soft: true });
+    return;
+  }
   if (view.phase === 'lobby' && view.proposal) {
     const { g, by } = view.proposal, mt = META[g], mine = by === view.me;
-    picked = null;
-    sheet('prop' + g + by, () => [h('span.ico', { svg: mt.icon }), h('h2', mine ? `${mt.name}?` : `${o} möchte ${mt.name} spielen`),
+    if (!mine) picked = null;
+    sheet('prop' + g + by, () => [h('span.ico', { svg: mt.icon }), h('h2', mine ? `${mt.name}?` : `${o} möchte ${mt.name} spielen`), tagText(g, view.proposal.o) && h('p.pill.mid', tagText(g, view.proposal.o)),
       mine ? h('p.hint.dots', `Warte auf ${o}`) : h('ul', mt.rules.map((r) => h('li', h('span', r)))),
       !mine && h('button.btn.main', { onclick: () => { play('good'); session.act({ t: 'accept', g }); } }, 'Los geht’s'),
       h('button.btn.quiet', { onclick: () => { session.cancelled = mine; session.act({ t: 'decline' }); } }, mine ? 'Zurückziehen' : 'Lieber etwas anderes')]);
-    return;
-  }
-  if (view.phase === 'lobby' && picked) {
-    const id = picked, mt = META[id];
-    sheet('pick' + id, () => [h('span.ico', { svg: mt.icon }), h('h2', mt.name), h('p.hint', mt.time), h('ul', mt.rules.map((r) => h('li', h('span', r)))),
-      h('button.btn.main', { onclick: () => {
-        if (link?.peer !== 'online' && link?.peer !== 'shaky') { toast(linkText() || 'Keine Verbindung'); return; }
-        picked = null; session.act({ t: 'propose', g: id }); sheet('sent', () => [h('span.ico', { svg: mt.icon }), h('h2', `${mt.name}?`), h('p.hint.dots', `Warte auf ${o}`)]);
-      } }, session.solo ? 'Spielen' : `${o} fragen`), h('button.btn.quiet', { onclick: close }, 'Zurück')], { dismiss: close });
     return;
   }
   if (sheetKey === 'sent' && view.phase === 'lobby' && session.pending?.length) return;
@@ -306,12 +351,13 @@ function renderSheets() {
 }
 
 // ---------- Spielrahmen ----------
-function closeGame() { if (game) { game.inst.destroy?.(); game = null; } }
+function closeGame() { if (game) { clearTimeout(game.timer); game.inst.destroy?.(); game = null; } }
 function renderGame() {
   picked = null;
-  if (!game || game.seq !== view.seq || screen?.name !== 'game') {
+  const key = `${view.seq}/${view.game.v.series?.n ?? 0}`; // neuer Satz = frisches Brett
+  if (!game || game.key !== key || screen?.name !== 'game') {
     closeGame(); screen = null;
-    const m = view.me, chips = [m, 1 - m].map((p) => ({ p, num: h('b'), name: h('span') }));
+    const m = view.me, chips = [m, 1 - m].map((p) => ({ p, num: h('b'), name: h('span'), sets: h('em') }));
     const net = h('div.netline'), status = h('p.status', { 'aria-live': 'polite' }), stage = h('div.stage');
     let emo = null;
     const emoBtn = h('button.round', { 'aria-label': 'Reaktion senden', svg: I.smile, onclick: () => {
@@ -319,8 +365,8 @@ function renderGame() {
       emo = h('div.emojis', ['😂', '😍', '😱', '😜', '👏', '🔥', '😭', '💋'].map((e) => h('button', { onclick: () => { react(e, m); session.fx({ e }); emo.remove(); emo = null; } }, e)));
       screen.el.append(emo);
     } });
-    chips.forEach((c) => { c.el = h('div.chip', { class: pc(c.p) }, c.name, c.num); });
-    setScreen('game', () => ({ el: h('section.screen.game', h('div.bar', h('button.round', { 'aria-label': 'Spiel beenden', svg: I.close, onclick: askLeave }), chips[0].el, chips[1].el, emoBtn), net, status, stage) }));
+    chips.forEach((c) => { c.el = h('div.chip', { class: pc(c.p) }, c.name, c.sets, c.num); });
+    setScreen('game', () => ({ el: h('section.screen.game', { class: 'g-' + view.game.id, style: look(view.game.id) }, h('div.bar', h('button.round', { 'aria-label': 'Spiel beenden', svg: I.close, onclick: askLeave }), chips[0].el, chips[1].el, emoBtn), net, status, stage) }));
     const api = {
       me: m, names: view.players.map((p) => p.name), code: view.code, seq: view.seq,
       act: (a) => session?.act({ t: 'game', seq: api.seq, a }),
@@ -328,23 +374,37 @@ function renderGame() {
       left: () => (!game?.until ? 0 : view.paused || view.phase !== 'game' ? game.frozen : Math.max(0, game.until - Date.now())),
       paused: () => !!view?.paused, over: () => view?.phase === 'result', toast, play, buzz,
     };
-    game = { seq: view.seq, chips, net, status, api, src: null };
+    game = { key, seq: view.seq, chips, net, status, api, src: null };
     game.inst = META[view.game.id].mount(stage, api);
   }
   const g = view.game, v = g.v;
   if (game.src !== view) {
     const prev = game.src?.game?.v;
     game.src = view; game.until = g.left ? Date.now() + g.left : 0; game.frozen = g.left;
-    const text = game.inst.update(v, prev, g.left);
-    const t = view.phase === 'result' ? null : v.turn;
-    game.chips.forEach((c) => { c.name.textContent = c.p === view.me ? 'Du' : view.players[c.p].name; c.num.textContent = v.points ? v.points[c.p] : ''; c.el.classList.toggle('on', t === c.p); });
-    const isTurn = t === 0 || t === 1;
-    game.status.className = 'status' + (isTurn ? ' p' + t : '');
-    game.status.textContent = view.phase === 'result' ? (view.result.winner < 0 ? 'Unentschieden' : view.result.winner === view.me ? 'Gewonnen!' : `${other()} gewinnt`)
-      : text ?? (isTurn ? (t === view.me ? 'Du bist dran' : `${other()} ist dran`) : '');
-    if (isTurn && t === view.me && prev && prev.turn !== t) { play('turn'); buzz(20); }
+    game.text = game.inst.update(v, prev, g.left);
+    game.was = prev ? prev.turn : null; game.fresh = !!prev;
+    head();
   }
   game.net.textContent = linkText();
+}
+
+// Namen, Punkte und Hinweiszeile. Läuft noch eine Bewegung, bleibt das Ergebnis so lange verborgen.
+function head() {
+  clearTimeout(game.timer);
+  const ms = game.inst.wait?.() || 0, now = game;
+  if (ms > 30) { game.status.className = 'status'; game.status.textContent = ''; game.chips.forEach((c) => c.el.classList.remove('on')); game.timer = setTimeout(() => { if (game === now) head(); }, ms); return; }
+  const v = view.game.v, set = v.series, t = view.phase === 'result' || set?.show ? null : v.turn, isTurn = t === 0 || t === 1, me = view.me;
+  game.chips.forEach((c) => {
+    c.name.textContent = c.p === me ? 'Du' : view.players[c.p].name; c.num.textContent = v.points ? v.points[c.p] : '';
+    const need = set?.need > 1 ? set.need : 0;
+    fill(c.sets, !need ? '' : need <= 5 ? Array.from({ length: need }, (_, i) => h('i', { class: i < set.w[c.p] ? 'on' : '' })) : `${set.w[c.p]}`);
+    c.el.classList.toggle('on', t === c.p);
+  });
+  game.status.className = 'status' + (isTurn ? ' p' + t : '');
+  game.status.textContent = view.phase === 'result' ? (view.result.winner < 0 ? 'Unentschieden' : view.result.winner === me ? 'Gewonnen!' : `${other()} gewinnt`)
+    : set?.show ? (set.show.winner === me ? 'Satz für dich!' : set.show.winner < 0 ? 'Kein Punkt' : `Satz für ${other()}`) : game.text ?? (isTurn ? (t === me ? 'Du bist dran' : `${other()} ist dran`) : '');
+  if (isTurn && t === me && game.fresh && game.was !== t) { play('turn'); buzz(20); }
+  game.was = t;
 }
 
 function onFx(d) {

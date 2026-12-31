@@ -1,5 +1,7 @@
-// Fragen für "Kennst du mich?": Frage und vier Antworten.
-export const QUESTIONS = [
+// Fragen für "Kennst du mich?".
+// WAHL: [Frage, [vier Antworten]]. SKALA: [Frage, links, rechts], Antwort 1 bis 10.
+// WERVONUNS: Beide stimmen ab, wer besser passt. Alles beliebig erweiterbar.
+const WAHL = [
   ['Der perfekte Abend zu zweit?', ['Film und Decke', 'Schick essen gehen', 'Zusammen kochen', 'Raus und was erleben']],
   ['Was nimmst du als Erstes mit auf eine einsame Insel?', ['Gutes Buch', 'Hängematte', 'Messer und Feuerzeug', 'Riesigen Snackvorrat']],
   ['Welche Superkraft hättest du gern?', ['Fliegen', 'Gedanken lesen', 'Unsichtbar sein', 'Zeit anhalten']],
@@ -60,4 +62,37 @@ export const QUESTIONS = [
   ['Welche Geschichte erzählst du immer wieder?', ['Eine peinliche', 'Eine aus dem Urlaub', 'Eine aus der Kindheit', 'Eine von der Arbeit oder Schule']],
   ['Was wäre im Restaurant dein Albtraum?', ['Haar im Essen', 'Ewig warten', 'Lautes Nachbargespräch', 'Gericht ist ausverkauft']],
   ['Wie gut verlierst du bei Spielen?', ['Ganz entspannt', 'Ich fordere Revanche', 'Ich schmolle kurz', 'Ich verliere nie']],
+  ['Was ist in einer Beziehung am wichtigsten?', ['Vertrauen', 'Humor', 'Freiraum', 'Leidenschaft']],
+  ['Welches Kompliment freut dich am meisten?', ['Du bist lustig', 'Du bist klug', 'Du siehst toll aus', 'Auf dich ist Verlass']],
+  ['Womit überrascht man dich am besten?', ['Kurztrip', 'Frühstück im Bett', 'Handgeschriebener Brief', 'Konzertkarten']],
+  ['Was hat dich an mir zuerst angezogen?', ['Das Lachen', 'Die Augen', 'Der Humor', 'Die Ausstrahlung']],
+  ['Welcher gemeinsame Moment ist dir am liebsten?', ['Lange Gespräche', 'Zusammen lachen', 'Zusammen unterwegs sein', 'Einfach nebeneinander liegen']],
+  ['Worüber denkst du am häufigsten nach?', ['Die Zukunft', 'Die Vergangenheit', 'Andere Menschen', 'Was es zu essen gibt']],
+  ['Was würdest du an deinem Leben zuerst ändern?', ['Mehr Zeit', 'Mehr Geld', 'Mehr Mut', 'Gar nichts']],
+  ['Wovor hast du im Leben am meisten Angst?', ['Allein zu sein', 'Etwas zu verpassen', 'Zu scheitern', 'Stillstand']],
+  ['Was gibt dir am meisten Kraft?', ['Familie und Freunde', 'Zeit allein', 'Sport und Natur', 'Musik']],
+  ['Welche Eigenschaft bewunderst du am meisten?', ['Mut', 'Ehrlichkeit', 'Gelassenheit', 'Großzügigkeit']],
+  ['Du wachst als Tier auf. Was tust du zuerst?', ['Alle erschrecken', 'Weiterschlafen', 'Futter suchen', 'Ein Selfie versuchen']],
+  ['Welche nutzlose Superkraft wäre deine?', ['Immer grüne Ampeln', 'Nie nasse Socken', 'Perfektes Nudelmaß', 'Mit Tauben reden']],
+  ['Ein Geist zieht bei dir ein. Du …', ['stellst Regeln auf', 'ziehst aus', 'spielst Karten mit ihm', 'gibst ihm die Schuld an allem']],
+  ['Wofür würdest du verhaftet werden?', ['Zu lautes Singen', 'Snack-Diebstahl', 'Tiere befreien', 'Falschparken']],
+  ['Welcher Titel hätte dein Leben als Film?', ['Fast pünktlich', 'Hunger 2', 'Chaos mit Herz', 'Der Plan, der keiner war']],
 ];
+const SKALA = [
+  ['Wie romantisch bist du?', 'gar nicht', 'Kitsch pur'], ['Wie ordentlich bist du?', 'Chaos', 'Museum'], ['Wie spontan bist du?', 'alles geplant', 'Koffer steht bereit'],
+  ['Wie eifersüchtig bist du?', 'nie', 'sehr'], ['Wie stur bist du?', 'butterweich', 'Betonwand'], ['Wie gut kannst du kochen?', 'Toast brennt an', 'Sterneküche'],
+  ['Wie gut kannst du tanzen?', 'wie ein Stuhl', 'Tanzfläche gehört mir'], ['Wie mutig bist du?', 'Angsthase', 'Löwenherz'], ['Wie morgenmuffelig bist du?', 'Sonnenschein', 'Sprich mich nicht an'],
+  ['Wie gern bist du auf Partys?', 'lieber Sofa', 'bis zum Schluss'], ['Wie gut kannst du lügen?', 'sofort ertappt', 'Pokerface'], ['Wie abergläubisch bist du?', 'null', 'Freitag bleibe ich im Bett'],
+  ['Wie zufrieden bist du gerade?', 'geht so', 'rundum'], ['Wie gut singst du?', 'Hunde heulen mit', 'Goldene Schallplatte'], ['Wie schnell weinst du bei Filmen?', 'nie', 'schon beim Vorspann'],
+  ['Wie sparsam bist du?', 'Geld ist zum Ausgeben da', 'Sparschwein'], ['Wie wichtig ist dir Schlaf?', 'überbewertet', 'heilig'], ['Wie viel Drama verträgst du?', 'bitte keins', 'Popcorn her'],
+  ['Wie kitzelig bist du?', 'gar nicht', 'extrem'], ['Wie gut kannst du verlieren?', 'das Brett fliegt', 'völlig entspannt'],
+];
+const WERVONUNS = [
+  'Wer schläft beim Film zuerst ein?', 'Wer braucht länger im Bad?', 'Wer gibt bei Streit zuerst nach?', 'Wer würde eine Zombie-Apokalypse überleben?', 'Wer verläuft sich eher?', 'Wer isst dem anderen die Pommes weg?',
+  'Wer hat den besseren Musikgeschmack?', 'Wer gibt mehr Geld für Unsinn aus?', 'Wer lacht im falschen Moment?', 'Wer verliert öfter sein Handy?', 'Wer würde spontan auswandern?', 'Wer ist romantischer?',
+  'Wer ist dickköpfiger?', 'Wer redet im Schlaf eher Unsinn?', 'Wer kommt eher zu spät?', 'Wer würde bei einer Quizshow gewinnen?', 'Wer weint schneller bei Filmen?', 'Wer würde eher ein Tier von der Straße mitnehmen?',
+  'Wer hat den ersten Schritt gemacht?', 'Wer vergisst eher einen Jahrestag?', 'Wer ist der bessere Autofahrer oder die bessere Autofahrerin?', 'Wer friert schneller?', 'Wer klaut die Decke?', 'Wer hätte eher eine geheime Zweitidentität?',
+];
+// Einheitliche Liste. s: 'w' Wahl, 's' Skala, 'u' Wer von uns.
+export const QUESTIONS = [...WAHL.map(([q, o]) => ({ s: 'w', q, o })), ...SKALA.map(([q, a, b]) => ({ s: 's', q, a, b })), ...WERVONUNS.map((q) => ({ s: 'u', q }))];
+export const KINDS = Object.fromEntries(['w', 's', 'u'].map((k) => [k, QUESTIONS.map((q, i) => (q.s === k ? i : -1)).filter((i) => i >= 0)]));

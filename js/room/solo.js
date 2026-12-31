@@ -1,11 +1,12 @@
 // Übungsmodus: dieselbe Raumlogik wie online, aber ohne Netz und mit einem Bot als Gast.
 // Bietet der Oberfläche dieselben Methoden wie die Sitzungen in session.js.
 import { Room } from './room.js';
-import { BOTS } from '../games/bots.js';
+import { botMove } from '../games/bots.js';
+import { store } from './store.js';
 import { SKETCHES } from '../games/draw/sketches.js';
 
 // Ändert sich einer dieser Werte, überlegt der Bot neu.
-const KEYS = ['phase', 'step', 'i', 'round', 'turn', 'open', 'drew', 'ok'];
+const KEYS = ['phase', 'step', 'i', 'round', 'turn', 'open', 'drew', 'ok', 'hits', 'n', 'stack', 'num'];
 
 export class SoloSession {
   solo = true;
@@ -13,6 +14,8 @@ export class SoloSession {
 
   constructor(me, on) {
     this.on = on;
+    this.born = Date.now();
+    this.level = store.get('robo') ?? 1; // 0 leicht, 1 mittel, 2 schwer
     this.room = Room.create(this.code, { id: me.id, name: me.name || 'Du' });
     this.room.d.players[1] = { id: 'bot', name: 'Robo' };
   }
@@ -41,8 +44,9 @@ export class SoloSession {
     if (d.phase === 'lobby') return d.proposal?.by === 0 ? { key: 'p' + d.proposal.g, ms: 900, a: { t: 'accept', g: d.proposal.g } } : null;
     if (d.phase === 'result') return d.again[0] ? { key: 'again', ms: 900, a: { t: 'again', seq: d.seq } } : null;
     if (this.seq !== d.seq) { this.seq = d.seq; this.memo = {}; }
-    const v = this.room.view(1).game.v, m = BOTS[d.game.id](v, this.memo, d.game.s, 1);
-    return m && { key: JSON.stringify([d.seq, ...KEYS.map((k) => v[k])]), ms: m.ms, before: m.before, a: { t: 'game', seq: d.seq, a: m.a } };
+    this.memo.lv = this.level;
+    const v = this.room.view(1).game.v, m = botMove(d.game.id, v, this.memo, d.game.s, 1);
+    return m && { key: JSON.stringify([d.seq, ...KEYS.map((k) => v[k]), v.series?.n, v.series?.ok]), ms: m.ms, before: m.before, a: { t: 'game', seq: d.seq, a: m.a } };
   }
 
   #think() {

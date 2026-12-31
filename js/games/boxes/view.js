@@ -1,37 +1,34 @@
 import { h } from '../../ui/kit.js';
 import { s } from '../../ui/dom.js';
-const X = (n) => 8 + n * 21; // Punkte im 121er-Raster
 export default function mount(root, api) {
-  let v = null, aim = null;
-  const boxes = Array.from({ length: 25 }, (_, i) => s('rect', { x: X(i % 5) + 1.5, y: X(Math.floor(i / 5)) + 1.5, width: 18, height: 18, rx: 4, class: 'kb-box' }));
-  const edge = (d, i) => { const w = d === 'h' ? 5 : 6, r = Math.floor(i / w), c = i % w; return { x1: X(c), y1: X(r), x2: X(c + (d === 'h')), y2: X(r + (d === 'v')) }; };
-  const lines = { h: [], v: [] };
-  for (const d of ['h', 'v']) for (let i = 0; i < 30; i++) lines[d].push(s('line', { ...edge(d, i), class: 'kb-line' }));
-  const dots = Array.from({ length: 36 }, (_, i) => s('circle', { cx: X(i % 6), cy: X(Math.floor(i / 6)), r: 2.6, class: 'kb-dot' }));
-  const svg = s('svg', { viewBox: '0 0 121 121', class: 'fit kb', role: 'img', 'aria-label': 'Käsekästchen-Feld' }, ...boxes, ...lines.h, ...lines.v, ...dots);
-  root.append(h('div.fitbox', svg));
+  let v = null, aim = null, S = 5, svg, lines = { h: [], v: [] }, boxes = [], marks = [], K, total;
+  const X = (n) => 9 + n * K, edge = (d, i) => { const w = d === 'h' ? S : S + 1, r = Math.floor(i / w), c = i % w; return { x1: X(c), y1: X(r), x2: X(c + (d === 'h')), y2: X(r + (d === 'v')) }; };
+  // leicht krumme Striche wie von Hand gezogen
+  const hand = (d, i) => { const e = edge(d, i), k = ((i * 37 + (d === 'h' ? 11 : 5)) % 9 - 4) * 0.12; return d === 'h' ? `M${e.x1} ${e.y1}Q${(e.x1 + e.x2) / 2} ${e.y1 + k} ${e.x2} ${e.y2}` : `M${e.x1} ${e.y1}Q${e.x1 + k} ${(e.y1 + e.y2) / 2} ${e.x2} ${e.y2}`; };
+  function build(n) {
+    S = n; K = 102 / n; total = n * (n + 1);
+    boxes = Array.from({ length: n * n }, (_, i) => { const x = X(i % n), y = X(Math.floor(i / n)), q = K * 0.5; let p = ''; for (let t = 0.16; t < 1.95; t += 0.22) { const a = Math.max(0.08, t - 0.92), b = Math.min(0.92, t); p += `M${x + a * K} ${y + b * K}L${x + b * K} ${y + a * K}`; } const g = s('g', { class: 'kb-box' }, s('rect', { x: x + 0.6, y: y + 0.6, width: K - 1.2, height: K - 1.2 }), s('path', { d: p })); marks.push(v.val[i] === 1 ? null : s('text', { x: x + q, y: y + q + K * 0.17, class: `kb-val ${v.val[i] > 0 ? 'gold' : 'trap'}`, 'font-size': K * 0.48 }, v.val[i] > 0 ? '★' : '✖')); return g; });
+    for (const d of ['h', 'v']) for (let i = 0; i < total; i++) lines[d].push(s('path', { d: hand(d, i), class: 'kb-line' }));
+    const dots = Array.from({ length: (n + 1) ** 2 }, (_, i) => s('circle', { cx: X(i % (n + 1)), cy: X(Math.floor(i / (n + 1))), r: Math.max(1.2, K * 0.1), class: 'kb-dot' }));
+    svg = s('svg', { viewBox: '0 0 120 120', class: 'fit paperpad', role: 'img', 'aria-label': 'Käsekästchen-Feld' }, ...boxes, ...marks.filter(Boolean), ...lines.h, ...lines.v, ...dots);
+    root.append(h('div.fitbox', svg));
+    svg.addEventListener('pointerdown', (e) => { if (v?.turn !== api.me) return; svg.setPointerCapture(e.pointerId); mark(nearest(e)); });
+    svg.addEventListener('pointermove', (e) => { if (v?.turn === api.me && (aim || svg.hasPointerCapture(e.pointerId))) mark(nearest(e)); });
+    svg.addEventListener('pointerup', (e) => { const a = nearest(e); if (aim && a) api.act(a); mark(null); });
+    svg.addEventListener('pointercancel', () => mark(null));
+  }
   const mark = (e) => { if (aim) lines[aim.d][aim.i].classList.remove('aim', 'p0', 'p1'); aim = e; if (e) lines[e.d][e.i].classList.add('aim', 'p' + api.me); };
   const nearest = (ev) => {
-    const b = svg.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width * 121, y = (ev.clientY - b.top) / b.height * 121;
-    let best = null, min = 13;
-    for (const d of ['h', 'v']) for (let i = 0; i < 30; i++) {
-      if (v[d][i] !== -1) continue;
-      const e = edge(d, i), px = Math.max(e.x1, Math.min(e.x2, x)), py = Math.max(e.y1, Math.min(e.y2, y));
-      const dist = Math.hypot(px - x, py - y);
-      if (dist < min) { min = dist; best = { d, i }; }
-    }
+    const b = svg.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width * 120, y = (ev.clientY - b.top) / b.height * 120; let best = null, min = K * 0.66;
+    for (const d of ['h', 'v']) for (let i = 0; i < total; i++) { if (v[d][i] !== -1) continue; const e = edge(d, i), dist = Math.hypot(Math.max(e.x1, Math.min(e.x2, x)) - x, Math.max(e.y1, Math.min(e.y2, y)) - y); if (dist < min) { min = dist; best = { d, i }; } }
     return best;
   };
-  svg.addEventListener('pointerdown', (e) => { if (v?.turn !== api.me) return; svg.setPointerCapture(e.pointerId); mark(nearest(e)); });
-  svg.addEventListener('pointermove', (e) => { if (aim || svg.hasPointerCapture(e.pointerId)) mark(nearest(e)); });
-  svg.addEventListener('pointerup', (e) => { const a = nearest(e); if (aim && a) api.act(a); mark(null); });
-  svg.addEventListener('pointercancel', () => mark(null));
   return {
     update(n, prev) {
-      v = n;
+      v = n; if (!svg) build(n.size); const fresh = prev && JSON.stringify(prev.last) !== JSON.stringify(n.last);
       for (const d of ['h', 'v']) n[d].forEach((p, i) => lines[d][i].setAttribute('class', `kb-line${p < 0 ? '' : ' set p' + p}${n.last?.d === d && n.last.i === i ? ' last' : ''}`));
       n.box.forEach((p, i) => boxes[i].setAttribute('class', `kb-box${p < 0 ? '' : ' set p' + p}`));
-      if (prev && prev.last !== n.last && JSON.stringify(prev.last) !== JSON.stringify(n.last)) api.play(n.points[0] + n.points[1] > prev.points[0] + prev.points[1] ? 'good' : 'tap');
+      if (fresh) { api.play(n.last.made ? 'good' : 'tap'); if (n.last.made) api.buzz(18); if (n.last.run >= 4) api.toast(`${n.last.run}er-Kette!`, 900); }
     },
   };
 }

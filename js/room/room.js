@@ -2,6 +2,7 @@
 // Spieler 0 = Ersteller, Spieler 1 = Gast.
 
 import { GAMES } from '../games/rules.js';
+import { cleanOptions } from '../games/util.js';
 
 export class Room {
   constructor(data, rng = Math.random) {
@@ -26,11 +27,11 @@ export class Room {
       now, rng,
       int: (n) => Math.floor(rng() * n),
       shuffle: (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; },
-      starter: d.starter,
+      starter: d.starter, opt: d.game?.o || {},
       // Zieht n Nummern aus 0..total-1, die in diesem Raum möglichst lange nicht dran waren.
       fresh(key, total, n) {
         let used = d.memory[key] || [];
-        if (total - used.length < n) used = used.slice(-Math.max(0, Math.min(total - n, Math.floor(total / 3))));
+        if (total - used.length < n) { const keep = Math.max(0, Math.min(total - n, Math.floor(total / 3))); used = keep ? used.slice(-keep) : []; }
         const free = this.shuffle([...Array(total).keys()].filter((i) => !used.includes(i))).slice(0, n);
         d.memory[key] = [...used, ...free];
         return free;
@@ -48,12 +49,12 @@ export class Room {
         if (d.phase !== 'lobby' || !Object.hasOwn(GAMES, a.g)) return false;
         if (d.proposal && d.proposal.by !== p) {
           if (d.proposal.g !== a.g) return false;
-          this.#start(a.g, now);
-        } else d.proposal = { g: a.g, by: p };
+          this.#start(a.g, d.proposal.o, now);
+        } else d.proposal = { g: a.g, by: p, o: cleanOptions(GAMES[a.g].options, a.o) };
         return true;
       case 'accept':
         if (d.phase !== 'lobby' || !d.proposal || d.proposal.by === p || d.proposal.g !== a.g) return false;
-        this.#start(d.proposal.g, now);
+        this.#start(d.proposal.g, d.proposal.o, now);
         return true;
       case 'decline':
         if (!d.proposal) return false;
@@ -69,7 +70,7 @@ export class Room {
       case 'again':
         if (d.phase !== 'result' || a.seq !== d.seq) return false;
         d.again[p] = true;
-        if (d.again[0] && d.again[1]) this.#start(d.game.id, now);
+        if (d.again[0] && d.again[1]) this.#start(d.game.id, d.game.o, now);
         return true;
       case 'lobby':
         if (d.phase === 'lobby' || a.seq !== d.seq) return false;
@@ -79,13 +80,14 @@ export class Room {
     }
   }
 
-  #start(id, now) {
+  #start(id, o, now) {
     const d = this.d;
     d.seq++;
-    d.starter = d.tally[id] ? (d.tally[id].last ^ 1) : Math.floor(this.rng() * 2);
+    d.starter = d.tally[id] ? 1 - d.tally[id].last : Math.floor(this.rng() * 2);
     d.tally[id] = { w: d.tally[id]?.w || [0, 0], last: d.starter };
     Object.assign(d, { phase: 'game', proposal: null, result: null, again: [false, false] });
-    d.game = { id, s: GAMES[id].create(this.#ctx(now)) };
+    d.game = { id, o, s: null };
+    d.game.s = GAMES[id].create(this.#ctx(now));
   }
 
   #finish() {
@@ -121,13 +123,13 @@ export class Room {
   view(p, now = Date.now()) {
     const d = this.d;
     return structuredClone({
-      code: d.code, me: p, players: d.players.map((x) => x && { name: x.name }),
+      code: d.code, epoch: d.epoch, me: p, players: d.players.map((x) => x && { name: x.name }),
       score: d.score, tally: Object.fromEntries(Object.entries(d.tally).map(([k, v]) => [k, v.w])),
       phase: d.phase, proposal: d.proposal, seq: d.seq, result: d.result, again: d.again, paused: d.paused,
       game: d.game && {
-        id: d.game.id,
+        id: d.game.id, o: d.game.o,
         left: d.game.s.deadline ? Math.max(0, d.game.s.deadline - now) : 0,
-        v: this.rules.view(d.game.s, p),
+        v: this.rules.view(d.game.s, p, d.game.o),
       },
     });
   }

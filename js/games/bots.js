@@ -1,27 +1,77 @@
 // Übungsgegner. Jede Funktion bekommt die Sicht des Bots (v), ein Gedächtnis (m), den echten
 // Spielstand (s) und die eigene Nummer (p) und liefert { a: Zug, ms: Bedenkzeit } oder null.
+// m.lv ist die Stärke: 0 leicht, 1 mittel, 2 schwer.
 // Einige Bots schummeln über s, weil sie z. B. Zeichnungen nicht wirklich erkennen können.
-import { cells, randomFleet } from './ships/rules.js';
+import { cells, randomFleet, SIZE } from './ships/rules.js';
+import { lineAt, landing, openCols } from './connect/rules.js';
+import { sides } from './boxes/rules.js';
 import { worth } from './dice/rules.js';
 import { fits } from './cards/rules.js';
-import { marks } from './word/rules.js';
-import { WORDS } from './word/words.js';
+import { marks, listFor } from './word/rules.js';
 import { DRAW_WORDS } from './draw/words.js';
 import { SKETCHES } from './draw/sketches.js';
+import { QUESTIONS } from './know/questions.js';
+import { run as strike, freeSpot, POCKETS, R as BALL, W as PW, H as PH } from './pool/physics.js';
+import { putt } from './golf/rules.js';
+import { COURSES } from './golf/courses.js';
+import { fly, blast, ARMS } from './tanks/rules.js';
+import { think, legal } from './chess/engine.js';
+import { flips, moves, put, CORNERS } from './reversi/rules.js';
+import { near } from './hunt/rules.js';
+
+// Ein Zug des Bots; Satzpausen bestätigt er immer.
+export function botMove(id, v, m, s, p) {
+  if (v.series?.show) return v.series.ok[p] ? null : { a: { t: '_next' }, ms: 1200 };
+  if (m.set !== (v.series?.n ?? 0)) { const { lv } = m; for (const k of Object.keys(m)) delete m[k]; m.lv = lv ?? 1; m.set = v.series?.n ?? 0; }
+  return BOTS[id](v, m, s.r || s, p);
+}
 
 const R = Math.random, int = (n) => Math.floor(R() * n), any = (a) => a[int(a.length)], ms = (a, b) => a + int(b - a);
 const next = (v, p, extra) => (v.ok[p] ? null : { a: { t: 'next', ...extra }, ms: ms(900, 1600) });
 
-function c4win(b, at) {
-  const r0 = Math.floor(at / 7), c0 = at % 7, q = b[at];
-  return [[0, 1], [1, 0], [1, 1], [1, -1]].some(([dr, dc]) => {
-    let n = 1;
-    for (const d of [1, -1]) for (let r = r0 + dr * d, c = c0 + dc * d; r >= 0 && r < 6 && c >= 0 && c < 7 && b[r * 7 + c] === q; r += dr * d, c += dc * d) n++;
-    return n >= 4;
-  });
+// Vier gewinnt: Suche mit begrenzter Tiefe
+const C4 = [3, 2, 4, 1, 5, 0, 6];
+function c4rate(b, p) { let n = 0; for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) { if (r + 3 * dr > 5 || c + 3 * dc > 6 || c + 3 * dc < 0) continue; let a = 0, o = 0; for (let k = 0; k < 4; k++) { const x = b[(r + k * dr) * 7 + c + k * dc]; if (x === p) a++; else if (x >= 0) o++; } if (!o) n += a * a; else if (!a) n -= o * o; } return n; }
+function c4search(b, p, d, lo, hi) {
+  if (!d) return c4rate(b, p); let any = false;
+  for (const c of C4) { const at = landing(b, c); if (at < 0) continue; any = true; b[at] = p; const v = lineAt(b, at) ? 10000 + d : -c4search(b, 1 - p, d - 1, -hi, -lo); b[at] = -1; if (v > lo) lo = v; if (lo >= hi) return lo; }
+  return any ? lo : 0;
 }
-const land = (b, c) => { for (let r = 5; r >= 0; r--) if (b[r * 7 + c] < 0) return r * 7 + c; return -1; };
-const wins = (b, c, q) => { const at = land(b, c); if (at < 0) return false; const n = [...b]; n[at] = q; return c4win(n, at); };
+// Minigolf: Entfernung zum Loch um Hindernisse herum
+const fields = {};
+function golfField(k) {
+  if (fields[k]) return fields[k];
+  const c = COURSES[k], C = 2.5, W = 40, H = 60, d = Array(W * H).fill(1e6), id = (x, y) => Math.min(H - 1, Math.floor(y / C)) * W + Math.min(W - 1, Math.floor(x / C));
+  const bad = (x, y) => c.w.some(([ax, ay, bx, by]) => { const lx = bx - ax, ly = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * lx + (y - ay) * ly) / (lx * lx + ly * ly))); return Math.hypot(x - ax - t * lx, y - ay - t * ly) < 3.4; }) || (c.water || []).some((b) => x > b[0] && x < b[0] + b[2] && y > b[1] && y < b[1] + b[3]) || (c.bump || []).some((b) => Math.hypot(x - b[0], y - b[1]) < b[2] + 2);
+  const q = [id(...c.hole)]; d[q[0]] = 0;
+  for (let n = 0; n < q.length; n++) {
+    const i = q[n], X = i % W, Y = Math.floor(i / W), nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [X + a, Y + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < W && b < H).map(([a, b]) => b * W + a);
+    for (const [a, b, e, f] of c.port || []) { if (i === id(a, b)) nb.push(id(e, f)); if (i === id(e, f)) nb.push(id(a, b)); }
+    for (const j of nb) if (d[j] > d[i] + 1 && !bad((j % W + 0.5) * C, (Math.floor(j / W) + 0.5) * C)) { d[j] = d[i] + 1; q.push(j); }
+  }
+  return (fields[k] = ([x, y]) => d[id(x, y)]);
+}
+// Billard: gerade Stöße auf alle Taschen durchprobieren und den besten nehmen
+function poolShot(v, p, lv) {
+  const list = [];
+  const spots = v.hand && !v.brk ? Array.from({ length: 14 }, () => [6 + int(88), 8 + int(184)]).filter(([x, y]) => freeSpot(v.balls, x, y)) : [v.balls[0]];
+  for (const at of spots) for (const i of v.aims) for (const [px, py] of POCKETS) {
+    const b = v.balls[i], dx = px - b[0], dy = py - b[1], l = Math.hypot(dx, dy), gx = b[0] - dx / l * 2 * BALL, gy = b[1] - dy / l * 2 * BALL, ax = gx - at[0], ay = gy - at[1], al = Math.hypot(ax, ay), cut = (ax * dx + ay * dy) / (al * l || 1);
+    if (cut < 0.25 || gx < BALL || gx > PW - BALL || gy < BALL || gy > PH - BALL) continue;
+    const clear = (x1, y1, x2, y2, skip) => v.balls.every((q, k) => { if (!q || !k || skip.includes(k)) return true; const lx = x2 - x1, ly = y2 - y1, t = Math.max(0, Math.min(1, ((q[0] - x1) * lx + (q[1] - y1) * ly) / (lx * lx + ly * ly || 1))); return Math.hypot(q[0] - x1 - t * lx, q[1] - y1 - t * ly) > 2 * BALL; });
+    if (clear(at[0], at[1], gx, gy, [i]) && clear(b[0], b[1], px, py, [i])) list.push({ at, d: [ax / al, ay / al], q: cut * 2 - (al + l) / 220, i, pw: Math.min(95, Math.round(24 + (al + l * 1.4) / 5 / cut)) });
+  }
+  list.sort((a, b) => b.q - a.q);
+  const err = [0.03, 0.012, 0.004][lv], vec = (d, e) => { const a = Math.atan2(d[1], d[0]) + (R() - 0.5) * 2 * e; return { dx: Math.round(Math.cos(a) * 10000), dy: Math.round(Math.sin(a) * 10000) }; };
+  const good = list.slice(0, 5).map((c) => { const b = [...v.balls]; b[0] = c.at; const r = strike(b, { ...vec(c.d, 0), pw: c.pw, sp: 0 }), ok = v.aims.includes(r.first) && !r.potted.includes(0); return { ...c, s: (ok ? 2 : -3) + (r.potted.some((k) => v.aims.includes(k)) ? 4 : 0) - (!v.nine && r.potted.includes(8) && v.aims[0] !== 8 ? 9 : 0) + c.q }; }).sort((a, b) => b.s - a.s)[0];
+  if (good && (good.s > 0 || list.length)) return { ...vec(good.d, err), pw: good.pw, sp: 0, at: v.hand ? good.at : undefined };
+  // Kein gerader Weg: irgendeinen erlaubten Kontakt suchen, notfalls über Bande
+  const at = spots[0] || v.balls[0], b0 = [...v.balls]; b0[0] = at; let best = null;
+  for (let k = 0; k < 40; k++) { const t = v.balls[any(v.aims)], a = k < 12 ? Math.atan2(t[1] - at[1], t[0] - at[0]) + (R() - 0.5) * 0.12 : R() * 6.283, sh = { dx: Math.round(Math.cos(a) * 10000), dy: Math.round(Math.sin(a) * 10000), pw: 35 + int(40), sp: 0 }; best ||= sh; const r = strike(b0, sh); if (v.aims.includes(r.first) && !r.potted.includes(0)) { best = sh; break; } }
+  return { ...best, at: v.hand && spots.length ? at : undefined };
+}
+const HOT = [0, 7, 56, 63], WARM = { 1: 0, 8: 0, 9: 0, 6: 7, 14: 7, 15: 7, 48: 56, 49: 56, 57: 56, 54: 63, 55: 63, 62: 63 };
+const rate = (b, p) => b.reduce((n, x, i) => n + (x < 0 ? 0 : (x === p ? 1 : -1) * (HOT.includes(i) ? 40 : i in WARM && b[WARM[i]] < 0 ? -12 : i % 8 === 0 || i % 8 === 7 || i < 8 || i > 55 ? 5 : 1)), 0) + (moves(b, p).length - moves(b, 1 - p).length) * 2;
 
 const LEX = {
   Stadt: 'Aachen Berlin Dresden Essen Frankfurt Göttingen Hamburg Köln Leipzig München Nürnberg Potsdam Rostock Stuttgart Trier Wien',
@@ -37,32 +87,26 @@ const BASE = [2, 5, 8, 11, 14, 17, 21, 14, 18, 20, 18, 8, 23];
 export const BOTS = {
   connect(v, m, s, p) {
     if (v.turn !== p) return null;
-    const free = [0, 1, 2, 3, 4, 5, 6].filter((c) => land(v.b, c) >= 0);
-    let c = free.find((x) => wins(v.b, x, p)) ?? free.find((x) => wins(v.b, x, 1 - p));
-    if (c === undefined) {
-      const safe = free.filter((x) => { const n = [...v.b]; n[land(v.b, x)] = p; return !wins(n, x, 1 - p); });
-      c = (safe.length ? safe : free).map((x) => [3 - Math.abs(3 - x) + R() * 2.5, x]).sort((a, b) => b[0] - a[0])[0][1];
-    }
-    return { a: { c }, ms: ms(700, 1500) };
+    const b = [...v.b], free = openCols(v, p), left = v.items?.[p], depth = [2, 4, 6][m.lv];
+    const all = free.map((c) => { const at = landing(b, c); b[at] = p; const q = lineAt(b, at) ? 1e5 : -c4search(b, 1 - p, depth - 1, -1e6, 1e6); b[at] = -1; return [q + R() * [14, 5, 1][m.lv], c]; }).sort((x, y) => y[0] - x[0]);
+    const danger = all[0][0] < -5000;
+    if (danger && left?.block && !v.block) { const c = free.find((x) => { const at = landing(b, x); b[at] = 1 - p; const w = lineAt(b, at); b[at] = -1; return w; }); if (c !== undefined) return { a: { use: 'block', c }, ms: 900 }; }
+    return { a: { c: all[0][1], ...(danger && left?.bomb ? { use: 'bomb' } : {}) }, ms: ms(600, 1300) };
   },
   boxes(v, m, s, p) {
     if (v.turn !== p) return null;
-    const around = (r, c) => [['h', r * 5 + c], ['h', (r + 1) * 5 + c], ['v', r * 6 + c], ['v', r * 6 + c + 1]];
-    const all = ['h', 'v'].flatMap((d) => v[d].map((x, i) => (x < 0 ? { d, i } : null))).filter(Boolean);
-    const open = (r, c) => around(r, c).filter(([d, i]) => v[d][i] < 0);
-    const risky = new Set();
-    for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
-      const o = open(r, c);
-      if (o.length === 1) return { a: { d: o[0][0], i: o[0][1] }, ms: ms(500, 1000) };
-      if (o.length === 2) o.forEach(([d, i]) => risky.add(d + i));
-    }
-    const safe = all.filter((e) => !risky.has(e.d + e.i));
-    return { a: any(safe.length ? safe : all), ms: ms(700, 1500) };
+    const n = v.size, open = (r, c) => sides(n, r, c).filter(([d, i]) => v[d][i] < 0), all = ['h', 'v'].flatMap((d) => v[d].map((x, i) => (x < 0 ? { d, i } : null))).filter(Boolean), risky = {};
+    let take = null;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const o = open(r, c), val = v.val[r * n + c]; if (o.length === 1 && (!take || val > take.val)) take = { d: o[0][0], i: o[0][1], val }; if (o.length === 2) o.forEach(([d, i]) => { risky[d + i] = (risky[d + i] || 0) + val; }); }
+    if (take && (take.val > 0 || m.lv < 2)) return { a: { d: take.d, i: take.i }, ms: ms(350, 700) };
+    const safe = all.filter((e) => !(e.d + e.i in risky)), go = safe.length && R() > [0.25, 0.03, 0][m.lv] ? any(safe) : m.lv ? all.sort((a, b) => (risky[a.d + a.i] || 0) - (risky[b.d + b.i] || 0))[0] : any(all);
+    return { a: { d: go.d, i: go.i }, ms: ms(600, 1200) };
   },
   memory(v, m, s, p) {
     m.known ||= {}; m.tried ||= {};
     // Merkt sich nur etwa zwei Drittel der gesehenen Karten.
-    v.cards.forEach((f, i) => { if (f < 0) m.tried[i] = false; else if (!m.tried[i]) { m.tried[i] = true; if (R() < 0.65) m.known[i] = f; } });
+    v.cards.forEach((f, i) => { if (f < 0) m.tried[i] = false; else if (!m.tried[i]) { m.tried[i] = true; if (R() < [0.4, 0.65, 0.92][m.lv]) m.known[i] = f; } });
+    if (v.swap && m.miss !== v.miss) { m.miss = v.miss; const [a, b] = v.swap; [m.known[a], m.known[b]] = [m.known[b], m.known[a]]; for (const k of v.swap) if (m.known[k] === undefined) delete m.known[k]; }
     if (v.turn !== p || v.busy) return null;
     const free = v.cards.map((f, i) => i).filter((i) => v.own[i] < 0 && !v.open.includes(i)), knows = (f, not) => free.find((i) => i !== not && m.known[i] === f);
     let i;
@@ -74,11 +118,14 @@ export const BOTS = {
     if (v.phase === 'place') return v.ready[p] ? null : { a: { t: 'place', f: randomFleet() }, ms: 1500 };
     if (v.turn !== p) return null;
     const done = new Set(v.found.flatMap(cells)), hits = v.myShots.map((x, i) => (x === 2 && !done.has(i) ? i : -1)).filter((i) => i >= 0);
-    const step = (i, dr, dc) => { const r = Math.floor(i / 8) + dr, c = i % 8 + dc; return r < 0 || r > 7 || c < 0 || c > 7 || v.myShots[r * 8 + c] ? -1 : r * 8 + c; };
-    const dirs = hits.length > 1 ? (hits[1] - hits[0] < 8 ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]]) : [[0, 1], [0, -1], [1, 0], [-1, 0]];
-    const near = hits.flatMap((i) => dirs.map(([a, b]) => step(i, a, b))).filter((i) => i >= 0);
-    const free = v.myShots.map((x, i) => (x ? -1 : i)).filter((i) => i >= 0), grid = free.filter((i) => (Math.floor(i / 8) + i) % 2 === 0);
-    return { a: { t: 'shoot', i: any(near.length ? near : grid.length ? grid : free) }, ms: ms(800, 1500) };
+    const step = (i, dr, dc) => { const r = Math.floor(i / SIZE) + dr, c = i % SIZE + dc; return r < 0 || r >= SIZE || c < 0 || c >= SIZE || v.myShots[r * SIZE + c] ? -1 : r * SIZE + c; };
+    const dirs = hits.length > 1 ? (hits[1] - hits[0] < SIZE ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]]) : [[0, 1], [0, -1], [1, 0], [-1, 0]];
+    const near2 = hits.flatMap((i) => dirs.map(([a, b]) => step(i, a, b))).filter((i) => i >= 0), free = v.myShots.map((x, i) => (x ? -1 : i)).filter((i) => i >= 0), grid = free.filter((i) => (Math.floor(i / SIZE) + i) % 2 === 0);
+    if (!near2.length && v.arms && R() < 0.35) {
+      if (v.arms.luft) { const i = any(free); return { a: { t: 'shoot', i, w: 'luft' }, ms: 1300 }; }
+      if (v.arms.torpedo) return { a: { t: 'shoot', i: any(free), w: 'torpedo' }, ms: 1300 };
+    }
+    return { a: { t: 'shoot', i: any(near2.length ? near2 : m.lv && grid.length ? grid : free) }, ms: ms(900, 1600) };
   },
   dice(v, m, s, p) {
     if (v.turn !== p) return null;
@@ -86,7 +133,7 @@ export const BOTS = {
     const card = v.cards[p], open = card.map((x, f) => (x === null ? f : -1)).filter((f) => f >= 0);
     const count = (x) => v.d.filter((y) => y === x).length, best = [...v.d].sort((a, b) => count(b) - count(a) || b - a)[0];
     const good = [10, 9, 8, 11].find((f) => open.includes(f) && worth(f, v.d));
-    if (v.rolls && good === undefined && count(best) < 5) {
+    if ((v.rolls || v.chips?.[p]) && good === undefined && count(best) < 5) {
       const i = v.d.findIndex((x, k) => v.keep[k] !== (x === best));
       return i >= 0 ? { a: { t: 'keep', i, on: !v.keep[i] }, ms: 350 } : { a: { t: 'roll' }, ms: 900 };
     }
@@ -97,7 +144,7 @@ export const BOTS = {
     if (v.open === p) return { a: { t: 'call' }, ms: ms(900, 3600) };
     if (v.open === 1 - p && R() < 0.5) return { a: { t: 'catch' }, ms: ms(2600, 3600) };
     if (v.turn !== p) return null;
-    const ok = (v.drew ? v.hand.slice(-1) : v.hand).filter((k) => fits(k, v.top, v.color));
+    const ok = (v.drew ? v.hand.slice(-1) : v.hand).filter((k) => fits(k, v.top, v.color, v.stack));
     if (!ok.length) return { a: { t: v.drew ? 'pass' : 'draw' }, ms: ms(900, 1500) };
     const k = any(ok.filter((x) => x.c < 4)) || ok[0], n = [0, 1, 2, 3].map((c) => v.hand.filter((x) => x.c === c).length);
     return { a: { t: 'play', id: k.id, c: n.indexOf(Math.max(...n)) }, ms: ms(1000, 1900) };
@@ -105,23 +152,25 @@ export const BOTS = {
   word(v, m, s, p) {
     if (v.phase === 'show') return next(v, p);
     if (v.solved[p] || v.mine.length >= 6) return null;
-    const fit = WORDS.filter((w) => v.mine.every((g) => marks(w, g.w).join() === g.m.join()));
-    return { a: { t: 'guess', w: any(R() < 0.6 ? fit : WORDS) }, ms: ms(9000, 17000) };
+    const L = listFor(v.len), fit = L.filter((w) => v.mine.every((g) => marks(w, g.w).join() === g.m.join()));
+    return { a: { t: 'guess', w: any(R() < [0.35, 0.6, 0.85][m.lv] ? fit : L) }, ms: ms(9000, 17000) };
   },
   know(v, m, s, p) {
     if (v.step === 'show') return next(v, p);
-    return (v.step === 'guess' ? v.myGuess : v.mine) !== null ? null : { a: { t: 'pick', step: v.step, o: int(4) }, ms: ms(1200, 3000) };
+    const k = QUESTIONS[v.q].s, o = k === 's' ? 1 + int(10) : k === 'u' ? int(2) : int(4);
+    return (v.step === 'guess' ? v.myGuess : v.mine) !== null ? null : { a: { t: 'pick', step: v.step, o }, ms: ms(1200, 3000) };
   },
   quiz(v, m, s, p) {
+    if (v.phase === 'choose') return v.by === p ? { a: { t: 'cat', c: any(v.cats) }, ms: 1600 } : null;
     if (v.phase === 'show') return next(v, p, { n: v.i });
-    return v.mine !== null ? null : { a: { t: 'pick', n: v.i, o: R() < 0.6 ? s.order.indexOf(0) : int(4), left: 0 }, ms: ms(2500, 8000) };
+    return v.mine !== null ? null : { a: { t: 'pick', n: v.i, o: R() < [0.4, 0.6, 0.85][m.lv] ? s.order.indexOf(0) : int(4), left: 0 }, ms: ms(2500, 8000) };
   },
   reaction(v, m, s, p) {
     if (v.phase !== 'play') return v.ok[p] ? null : { a: { t: 'ok', n: v.i }, ms: ms(700, 1200) };
     if (v.done[p]) return null;
-    const [a, b] = { ampel: [260, 420], ziele: [5000, 7500], folge: [6500, 10000], farbe: [5500, 10000], zaehlen: [4500, 9000], stopp: [80, 900], rechnen: [11000, 19000] }[v.k];
-    const t = ms(a, b);
-    return { a: { t: 'done', n: v.i, v: t }, ms: 2000 + (v.k === 'stopp' ? 5000 : v.k === 'ampel' ? 4500 : t) };
+    const [a, b] = { ampel: [260, 420], ziele: [5000, 7500], folge: [6500, 10000], farbe: [5500, 10000], zaehlen: [4500, 9000], stopp: [80, 900], rechnen: [11000, 19000], merken: [9000, 16000], anders: [5000, 9000], tippen: [3600, 5200], pfeile: [6500, 10000], halten: [900, 9000], groesser: [11000, 19000], maulwurf: [6500, 9500] }[v.k];
+    const t = Math.round(ms(a, b) * [1.3, 1, 0.75][m.lv]);
+    return { a: { t: 'done', n: v.i, v: t }, ms: 2000 + (v.k === 'merken' ? 16000 : 0) + (v.k === 'stopp' || v.k === 'halten' ? 5000 : v.k === 'ampel' ? 4500 : t) };
   },
   draw(v, m, s, p) {
     if (v.phase === 'show') return next(v, p);
@@ -141,5 +190,43 @@ export const BOTS = {
     const w = v.cats.map((c) => (LEX[c] || '').split(' ').find((x) => x[0] === v.letter) || ''), end = v.phase !== 'write';
     if (!end && v.mine.some(Boolean)) return null;
     return { a: { t: 'words', n: v.i, w, end }, ms: end ? 1200 : 6000 };
+  },
+  pool(v, m, s, p) {
+    if (v.turn !== p) return null;
+    if (v.brk) return { a: { t: 'shot', dx: (int(5) - 2) * 40, dy: -10000, pw: 100, sp: 0 }, ms: 1500 };
+    return { a: { t: 'shot', ...poolShot(v, p, m.lv) }, ms: ms(1200, 2200) };
+  },
+  golf(v, m, s, p) {
+    if (v.phase === 'show') return next(v, p);
+    if (v.done[p]) return null;
+    const c = COURSES[v.c], f = golfField(v.c); let best = null, top = Infinity;
+    for (let k = 0; k < [10, 40, 170][m.lv]; k++) { const a = R() * 6.283, sh = { dx: Math.round(Math.cos(a) * 10000), dy: Math.round(Math.sin(a) * 10000), pw: 4 + int(97) }, r = putt(c, v.ball[p], sh), q = r.state === 'in' ? -1 : f(r.at) + (r.state === 'water' ? 30 : 0); if (q < top) { top = q; best = sh; } }
+    return { a: { t: 'hit', ...best }, ms: ms(1800, 3800) };
+  },
+  tanks(v, m, s, p) {
+    if (v.turn !== p) return null;
+    const o = 1 - p, arms = Object.keys(ARMS).filter((k) => k === 'shell' || v.arms[k]);
+    if (v.hp[p] <= 45 && v.arms.heal && R() < 0.6) return { a: { t: 'fire', w: 'heal', deg: v.aim[p][0], pw: v.aim[p][1] }, ms: 1400 };
+    const w = R() < 0.45 ? any(arms.filter((k) => !['wall', 'heal'].includes(k))) : 'shell'; let best = [55, 60], top = Infinity;
+    for (let k = 0; k < 90; k++) { const deg = 25 + int(60), pw = 30 + int(71), f = fly(v, p, deg, pw, w === 'drill'); if (!f.hit) continue; const d = Math.abs(f.hit[0] - v.x[o]) + blast(v, p, f.hit, ARMS[w]); if (d < top) { top = d; best = [deg, pw]; } }
+    const e = [7, 3, 0.8][m.lv];
+    return { a: { t: 'fire', w, deg: Math.round(best[0] + (R() - 0.5) * e), pw: Math.max(10, Math.min(100, Math.round(best[1] + (R() - 0.5) * 2 * e))) }, ms: ms(1300, 2300) };
+  },
+  chess(v, m, s, p) {
+    if (v.offer === 1 - p) return { a: { t: 'nodraw' }, ms: 900 };
+    if (v.turn !== p) return null;
+    const mv = m.lv === 0 && R() < 0.3 ? any(legal(v.pos)) : think(v.pos, m.lv === 2 ? 3 : m.lv + 1, [90, 30, 8][m.lv]);
+    return { a: { t: 'move', ...mv }, ms: ms(700, 1700) };
+  },
+  hunt(v, m, s, p) {
+    if (v.phase === 'show') return next(v, p);
+    const rest = s.all.filter((w) => !v.mine.includes(w) && w.length <= [4, 5, 7][m.lv]); if (!rest.length) return null;
+    const w = any(rest.slice(-Math.ceil(rest.length * 0.7))), way = (path) => { if (path.length === w.length) return path; for (let i = 0; i < v.g.length; i++) if (v.g[i] === w[path.length] && !path.includes(i) && (!path.length || near(v.size, path.at(-1), i))) { const q = way([...path, i]); if (q) return q; } return null; };
+    return { a: { t: 'word', n: v.i, path: way([]) }, ms: ms([9000, 6000, 3000][m.lv], [15000, 10000, 6000][m.lv]) };
+  },
+  reversi(v, m, s, p) {
+    if (v.turn !== p) return null;
+    const list = v.can.map((i) => { const b = put(v.b, i, p); let q = m.lv ? rate(b, p) : flips(v.b, i, p).length; if (m.lv === 2) { const a = moves(b, 1 - p); q = a.length ? Math.min(...a.map((k) => rate(put(b, k, 1 - p), p))) : 90; } return [q + R() * [12, 4, 1][m.lv] + (CORNERS.includes(i) ? 30 : 0), i]; }).sort((a, b) => b[0] - a[0]);
+    return { a: { i: list[0][1] }, ms: ms(800, 1600) };
   },
 };

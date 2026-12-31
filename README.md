@@ -2,7 +2,13 @@
 
 Private Minispiele-Seite für zwei Personen, jede am eigenen Handy. Statische Webseite ohne eigenen Server, ohne Konten und ohne Schlüssel im Code.
 
-**Spiele:** Zeichnen & Raten, Kennst du mich?, Letzte Karte, Vier gewinnt, Reaktions-Duell, Schiffe versenken, Wortduell, Quiz-Duell, Stadt Land Fluss, Würfel-Duell, Käsekästchen, Memory
+**18 Spiele:**
+
+- Action: Billard, Minigolf, Panzer-Duell, Reaktions-Duell
+- Strategie: Schiffe versenken, Schach, Vier gewinnt, Reversi, Käsekästchen
+- Köpfchen und Glück: Zeichnen & Raten, Kennst du mich?, Quiz-Duell, Wortduell, Wortjagd, Stadt Land Fluss, Letzte Karte, Würfel-Duell, Memory
+
+Jedes Spiel hat eine eigene Seite mit Modi, Duell-Stand, Rang, Rekord und Abzeichen. Rang, Rekorde und Abzeichen liegen nur im Browser des jeweiligen Handys.
 
 ## Online stellen
 
@@ -10,7 +16,7 @@ GitHub: *Settings → Pages → Build and deployment → Deploy from a branch*, 
 
 ## Allein testen
 
-Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`) spielt alle Spiele mit, ohne Internetverbindung. Um die echte Verbindung allein zu prüfen: Raum erstellen und den Link in einem privaten Tab oder auf einem zweiten Gerät öffnen.
+Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`) spielt alle Spiele mit, in drei Stärken und ohne Verbindung zum anderen Handy. Um die echte Verbindung allein zu prüfen: Raum erstellen und den Link in einem privaten Tab oder auf einem zweiten Gerät öffnen.
 
 ## So funktioniert es
 
@@ -42,13 +48,16 @@ export default {
   create: (x) => ({ turn: x.starter }),   // Startzustand, reines JSON. x: now, int(n), shuffle(a), fresh(...)
   action(s, p, a, x) {},                  // Zug von Spieler p (0/1) prüfen und ausführen; ungültig: return false
   timeout(s, x) {},                       // nur nötig, wenn s.deadline benutzt wird
-  result: (s) => null,                    // oder { winner: 0 | 1 | -1, text: '...' }
+  options: {},                            // Modi: { key: { label, values: [[wert, text], ...], def } }, gewählt in x.opt
+  result: (s) => null,                    // oder { winner: 0 | 1 | -1, text, rows?: [[name, a, b]], best?: [a, b], feats?: [[ids], [ids]] }
   view: (s, p) => ({ ...s }),             // was Spieler p sehen darf; turn und points zeigt der Rahmen an
 };
 ```
 
-2. `js/games/<id>/view.js` anlegen: `mount(root, api)` baut die Oberfläche und gibt `{ update(v, prev), destroy?(), fx?(d) }` zurück. `api.act(a)` sendet einen Zug.
-3. In `js/games/index.js` Name, Symbol, Regeln und `mount` eintragen, in `js/games/bots.js` einen Übungsgegner und in `tests/rules.test.js` einen Zufallsspieler ergänzen.
+`export default series(spiel, {...})` aus `js/games/series.js` macht daraus ein Spiel mit Gewinnsätzen.
+
+2. `js/games/<id>/view.js` anlegen: `mount(root, api)` baut die Oberfläche und gibt `{ update(v, prev), destroy?(), fx?(d), wait?() }` zurück. `wait()` nennt die Millisekunden bis zum Ende der laufenden Animation. `api.act(a)` sendet einen Zug.
+3. In `js/games/index.js` Name, Symbol, Farben, Regeln, Abzeichen und `mount` eintragen, in `js/games/bots.js` einen Übungsgegner und in `tests/rules.test.js` einen Zufallsspieler ergänzen.
 
 Lobby, Punkte, Revanche und Wiederverbinden funktionieren dann von selbst.
 
@@ -56,9 +65,11 @@ Lobby, Punkte, Revanche und Wiederverbinden funktionieren dann von selbst.
 
 ```
 npm install
-npm test                 # Regeln: 60 Zufallspartien pro Spiel
+npm test                 # Regeln und Bots mit vielen Zufallspartien
 npx playwright install chromium && npm run e2e   # zwei simulierte Handys
 node tests/server.js     # lokal ausprobieren
 ```
+
+Wörterbuch (`js/games/dict.js`): Auszug aus dem npm-Paket `all-the-german-words` (MIT), nach Häufigkeit gefiltert mit den Listen aus `hermitdave/FrequencyWords`.
 
 Schriften: Fredoka und Nunito, SIL Open Font License (siehe `fonts/`).
