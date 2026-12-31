@@ -22,10 +22,25 @@ import chess from './chess/view.js';
 import hunt from './hunt/view.js';
 import reversi from './reversi/view.js';
 import bomb from './bomb/view.js';
+import cups from './cups/view.js';
+import darts from './darts/view.js';
+import checkers from './checkers/view.js';
+import mill from './mill/view.js';
+import mancala from './mancala/view.js';
+import hangman from './hangman/view.js';
+import emoji from './emoji/view.js';
 
 export const META = {
   bomb: { name: 'Wortbombe', tagline: 'Schnell ein Wort, sonst knallt es!', cat: 'worte', mount: bomb, look: ['#c2413b', '#2a1230', '#ffc65c'], best: ['Längstes Wort', 'Buchstaben'],
     rules: ['Auf der Bombe stehen Buchstaben. Nenne ein Wort, das so anfängt, dann ist der andere dran.', 'Jedes Wort zählt nur einmal. Bloße andere Endungen wie KATZE und KATZEN gelten als gleich.', 'Fällt dir nichts ein, explodiert die Bombe und du verlierst ein Herz.', 'Erst ein Buchstabe, dann zwei, dann drei, und die Zündschnur wird immer kürzer.', 'Ab 10 Buchstaben klaut dein Wort dem anderen 2 Sekunden.'] },
+  emoji: { name: 'Emoji-Rätsel', tagline: 'Was soll das heißen?', cat: 'worte', mount: emoji, look: ['#e08a2e', '#4a1a3f', '#fff07a'], best: ['Rekord', 'Punkte'],
+    rules: ['Beide sehen dieselben Emojis. Tippe, was gemeint ist.', 'Je schneller, desto mehr Punkte. Nach und nach tauchen Buchstaben auf.', 'Hat einer die Lösung, bleiben dem anderen noch 12 Sekunden.'] },
+  hangman: { name: 'Galgenmännchen', tagline: 'Acht Ballons, ein Krokodil', cat: 'worte', mount: hangman, look: ['#3f8fc4', '#173050', '#ffc65c'], best: ['Rekord', 'Punkte'],
+    rules: ['Denkt euch Wörter füreinander aus und ratet dann gleichzeitig.', 'Jeder falsche Buchstabe lässt einen Ballon platzen. Beim achten geht es ins Wasser.', 'Gelöst bringt 100 Punkte, jeder Fehler kostet 8. Wer zuerst fertig ist, bekommt 20 extra.', 'Knackt der andere dein Wort nicht, bekommst du 40 Punkte.'] },
+  cups: { name: 'Becherwurf', tagline: 'Wischen, werfen, plopp', cat: 'action', mount: cups, look: ['#b8433f', '#2b1238', '#ffc65c'], best: ['Längste Serie', 'Treffer'],
+    rules: ['Wisch vom Ball nach oben. Die Richtung zielt, die Länge bestimmt die Weite.', 'Du hast zwei Bälle pro Zug. Beide drin? Dann bist du nochmal dran.', 'Getroffene Becher verschwinden, bei 6, 3 und 1 rückt der Rest zusammen.', 'Wer zuerst alle Becher des anderen trifft, gewinnt.'] },
+  darts: { name: 'Dart', tagline: 'Ruhige Hand gesucht', cat: 'action', mount: darts, calm: true, look: ['#2f7f63', '#14202b', '#ffe27a'], best: ['Bester Zug', 'Punkte'],
+    rules: ['Finger auf die Scheibe halten: Das Fadenkreuz erscheint darüber. Loslassen wirft.', 'Warte kurz, dann wird die Hand ruhiger. Zögerst du zu lange, zittert sie wieder.', 'Der schmale innere Ring zählt dreifach, der äußere doppelt.', 'Drei Pfeile pro Zug. Wer genau auf null kommt, gewinnt. Zu viel zählt nicht.'] },
   pool: { name: 'Billard', tagline: 'Zielen, stoßen, versenken', cat: 'action', mount: pool, look: ['#1c6b52', '#0c2f2a', '#ffc65c'], best: ['Längste Serie', 'Kugeln'],
     rules: ['Ziehe über den Tisch, um zu zielen. Dann den Kraftregler rechts herunterziehen und loslassen.', '8-Ball: Versenke deine sieben Kugeln, danach die Acht.', '9-Ball: Triff immer zuerst die niedrigste Zahl. Wer die Neun versenkt, gewinnt.', 'Bei einem Foul darf der andere die Weiße frei hinlegen.', 'Nachläufer und Rückläufer steuern, wohin die Weiße danach rollt.'] },
   golf: { calm: true, name: 'Minigolf', tagline: 'Zwölf Bahnen voller Tücken', cat: 'action', mount: golf, look: ['#3f9d5d', '#16402f', '#ffd76b'], best: ['Unter Par', 'Bahnen'],
@@ -42,9 +57,15 @@ export const META = {
     rules: ['Lege Karten mit gleicher Farbe oder gleichem Zeichen ab.', '+2 und +4 lassen den anderen ziehen, danach bist du nochmal dran.', 'Bei der letzten Karte schnell den Knopf drücken, sonst wirst du erwischt!', 'Wer zuerst leer ist, bekommt die Punkte aus der Hand des anderen.', 'Wilde Hausregeln: Plus-Karten lassen sich kontern, eine 7 tauscht die Hände.'] },
   hunt: { name: 'Wortjagd', tagline: 'Wörter im Buchstabensalat', cat: 'worte', mount: hunt, look: ['#4d7bd6', '#1a2350', '#ffcf5c'], best: ['Rekord', 'Punkte'],
     rules: ['Wische über benachbarte Buchstaben, auch schräg. Jedes Feld zählt pro Wort nur einmal.', 'Ihr habt gleichzeitig zwei Minuten, ab drei Buchstaben.', 'Lange Wörter bringen viel mehr Punkte.', 'Wörter, die nur du gefunden hast, zählen doppelt.'] },
+  checkers: { name: 'Dame', tagline: 'Schlagen ist Pflicht', cat: 'brett', mount: checkers, look: ['#a4552f', '#2b1420', '#ffc65c'], best: ['Längste Kette', 'Steine'],
+    rules: ['Steine ziehen schräg nach vorn auf ein freies dunkles Feld.', 'Steht ein Gegner davor und dahinter ist frei, musst du ihn überspringen. Geht es weiter, schlägst du gleich weiter.', 'Am anderen Rand wird dein Stein zur Dame. Sie zieht und schlägt beliebig weit in alle Richtungen.', 'Wer keine Steine oder keinen Zug mehr hat, verliert.'] },
+  mill: { name: 'Mühle', tagline: 'Drei in einer Reihe', cat: 'brett', mount: mill, look: ['#8a7a3a', '#2a2413', '#ffd35c'], best: ['Meiste Steine geraubt', ''],
+    rules: ['Erst setzt ihr abwechselnd eure neun Steine, danach zieht ihr sie entlang der Linien.', 'Drei eigene Steine auf einer Linie sind eine Mühle: Nimm dem anderen einen Stein weg.', 'Steine in einer Mühle sind geschützt, solange es andere gibt.', 'Mit nur noch drei Steinen darfst du springen. Mit zweien hast du verloren.'] },
+  mancala: { name: 'Kalaha', tagline: 'Steine säen, Steine klauen', cat: 'brett', mount: mancala, look: ['#b07a3c', '#33200f', '#8be0c0'], best: ['Meiste Steine', ''],
+    rules: ['Tippe auf eine deiner Mulden links. Die Steine wandern einzeln reihum weiter.', 'Landet der letzte Stein in deinem Lager unten, bist du nochmal dran.', 'Landet er in einer leeren eigenen Mulde, klaust du alles gegenüber.', 'Ist eine Seite leer, ist Schluss. Die meisten Steine im Lager gewinnen.'] },
   connect: { name: 'Vier gewinnt', tagline: 'Der Klassiker, auch mit Bomben', cat: 'brett', mount: connect, look: ['#4a62d8', '#1b1f52', '#ffd35c'],
     rules: ['Tippe auf eine Spalte, dein Stein fällt nach unten.', 'Vier in einer Reihe gewinnen: waagerecht, senkrecht oder schräg.', 'Bombe: sprengt alle Steine im Umkreis, der Rest rutscht nach.', 'Sperre: Der andere darf diese Spalte im nächsten Zug nicht benutzen.'] },
-  quiz: { name: 'Quiz-Duell', tagline: '216 Fragen, neun Themen', cat: 'worte', mount: quiz, look: ['#8a4fe0', '#2a1259', '#5ce0d0'], best: ['Rekord', 'Punkte'],
+  quiz: { name: 'Quiz-Duell', tagline: 'Fünf Runden, immer schwerer', cat: 'worte', mount: quiz, look: ['#8a4fe0', '#2a1259', '#5ce0d0'], best: ['Rekord', 'Punkte'],
     rules: ['Fünf Runden: Aufwärmen, Blitzrunde, Themenrunde, Schätzen und Finale. Es wird immer schwerer.', 'Richtig bringt 100 bis 200 Punkte, schnelle Antworten mehr. Ab drei richtigen in Folge gibt es 50 extra.', 'Zwei Joker: 50:50 streicht zwei Antworten, Risiko verdoppelt oder kostet Punkte.', 'Im Finale setzt ihr eure Punkte. So kann sich das Blatt bis zuletzt wenden.'] },
   reversi: { name: 'Reversi', tagline: 'Ein Zug dreht alles', cat: 'brett', mount: reversi, look: ['#2a9a70', '#0d3328', '#ffe08a'], best: ['Meiste Steine', ''],
     rules: ['Schließe gegnerische Steine zwischen deinen ein, dann werden sie zu deinen.', 'Mögliche Felder sind markiert. Wer nicht ziehen kann, setzt aus.', 'Tipp: Ecken können nie mehr umgedreht werden.'] },

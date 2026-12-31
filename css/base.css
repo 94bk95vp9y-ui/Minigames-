@@ -82,9 +82,9 @@ svg { display: block; }
 .versus > div { text-align: center; min-width: 0; } .versus .who { color: var(--me); font-weight: 800; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .versus .score { font-size: 50px; } .versus .duo { width: 84px; }
 .linkline { text-align: center; font-size: 14px; color: var(--dim); margin-top: -8px; min-height: 20px; }
-.grid { flex: 1; margin: 0 -16px; padding: 4px 16px calc(var(--bot) + 20px); display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; }
+.grid { flex: 1; margin: 0 -16px; padding: 4px 16px calc(var(--bot) + 20px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
 .lobby .grid { min-height: 0; grid-auto-rows: max-content; } .gcard { display: grid; justify-items: start; align-content: start; gap: 3px; padding: 14px; border-radius: 22px; background: var(--card); text-align: left; box-shadow: 0 4px 0 #0000003d; transition: transform .08s; }
-.gcard:active { transform: translateY(3px); } .gcard .ico { width: 56px; margin-bottom: 7px; } .gcard h3 { font-size: 18.500px; } .gcard p { color: var(--dim); font-size: 14px; line-height: 1.3; }
+.gcard:active { transform: translateY(3px); } .gcard .ico { width: 56px; margin-bottom: 7px; } .gcard h3 { font-size: min(18.5px, 4.35cqw); } .gcard p { color: var(--dim); font-size: 14px; line-height: 1.3; }
 .gcard .tally { font-size: 13px; font-weight: 800; color: var(--sun); }
 .gcard.wide { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px; background: none; box-shadow: none; border: 2px dashed #ffffff38; padding: 13px; font-family: Fredoka; font-weight: 600; font-size: 18px; } .gcard.wide svg { width: 24px; }
 

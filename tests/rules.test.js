@@ -19,6 +19,14 @@ import { START, legal, apply } from '../js/games/chess/engine.js';
 import { run } from '../js/games/pool/physics.js';
 import { COURSES } from '../js/games/golf/courses.js';
 import { lineAt } from '../js/games/connect/rules.js';
+import * as dame from '../js/games/checkers/rules.js';
+import * as mill from '../js/games/mill/rules.js';
+import { sow } from '../js/games/mancala/rules.js';
+import { score, spot } from '../js/games/darts/rules.js';
+import { rack, CUP } from '../js/games/cups/rules.js';
+import { letters } from '../js/games/hangman/rules.js';
+import { check, LETTER } from '../js/games/emoji/rules.js';
+import { PUZZLES } from '../js/games/emoji/puzzles.js';
 
 const pick = (r, n) => Math.floor(r() * n);
 // Zufallszug für Spieler p, nur aus dem gebaut, was er sieht.
@@ -42,8 +50,15 @@ const BOTS = {
   chess: (v, r) => { const x = r(); if (x < 0.004) return { t: 'giveup' }; if (x < 0.01) return { t: x < 0.007 ? 'draw' : 'nodraw' }; const l = legal(v.pos); return { t: 'move', ...l[pick(r, l.length)] }; },
   hunt: (v, r) => { if (v.phase === 'show') return { t: 'next' }; const path = [pick(r, v.g.length)]; for (let k = 0; k < 3; k++) path.push(pick(r, v.g.length)); return { t: 'word', n: v.i, path }; },
   reversi: (v, r) => ({ i: v.can[pick(r, v.can.length)] }),
+  checkers: (v, r) => (r() < 0.1 ? { a: pick(r, 64), b: pick(r, 64) } : { ...v.can[pick(r, v.can.length)] }),
+  mill: (v, r) => (v.take ? { t: 'take', i: v.can[pick(r, v.can.length)] } : { t: 'move', ...v.can[pick(r, v.can.length)] }),
+  mancala: (v, r) => ({ i: pick(r, 14) }),
+  cups: (v, r) => ({ x: r() * 70 - 35, y: 40 + r() * 60 }),
+  darts: (v, r) => ({ x: r() * 360 - 180, y: r() * 360 - 180 }),
+  hangman: (v, r) => (v.phase === 'write' ? { t: 'write', n: v.i, w: ['Soße', 'Ab in den Süden', 'x', 'E-Mail'][pick(r, 4)] } : v.phase === 'show' ? { t: 'next', n: v.i } : { t: 'guess', n: v.i, c: 'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜß'[pick(r, 30)] }),
+  emoji: (v, r) => (v.phase === 'show' ? { t: 'next', n: v.i } : r() < 0.96 ? { t: 'guess', n: v.i, w: 'quark' } : r() < 0.2 ? { t: 'quit', n: v.i } : { t: 'guess', n: v.i, w: PUZZLES.find((q) => q.e === v.e).a }),
 };
-const HEAVY = { pool: 12, chess: 12, hunt: 12, golf: 25 };
+const HEAVY = { checkers: 25, mill: 25, darts: 15, pool: 12, chess: 12, hunt: 12, golf: 25 };
 const move = (id, v, r) => (v.series?.show ? { t: '_next' } : BOTS[id](v, r));
 // Zufällige Einstellungen, damit alle Modi drankommen
 const someOptions = (id, r) => Object.fromEntries(Object.entries(GAMES[id].options || {}).map(([k, d]) => [k, d.values[pick(r, d.values.length)][0]]));
@@ -161,4 +176,36 @@ test('Wortbombe: Wörter werden richtig geprüft, jeder Wortanfang ist lösbar',
   assert.match(problem(s, 'Haus'), /anfangen/); assert.equal(problem(s, 'STR'), 'Zu kurz'); assert.equal(problem(s, 'strxyz'), 'Kenne ich nicht');
   assert.ok(similar('katze', 'katzen') && !similar('hand', 'handtuch')); assert.ok(known('Straße') && !known('qqqq'));
   for (const p of LEVELS.flat()) assert.ok(common(p).filter((w) => known(w)).length >= 1, p);
+});
+test('Dame: Schlagzwang, Mehrfachschlag, Dame', () => {
+  assert.equal(dame.steps(dame.start(), 0).length, 7); assert.equal(dame.steps(dame.start(), 1).length, 7);
+  const b = Array(64).fill(-1); b[42] = 0; b[33] = 1; b[17] = 1; b[62] = 0; // 42 schlägt 33, landet auf 24, schlägt 17, landet auf 10
+  const l = dame.steps(b, 0); assert.deepEqual(l, [{ a: 42, b: 24, x: 33 }]);
+  const r = dame.play(b, 0, l[0]); assert.deepEqual([r.turn, r.must], [0, 24]); const l2 = dame.steps(r.b, 0, 24); assert.deepEqual(l2, [{ a: 24, b: 10, x: 17 }]); assert.equal(dame.play(r.b, 0, l2[0]).turn, 1);
+  const k = Array(64).fill(-1); k[56] = 2; k[35] = 1; assert.deepEqual(dame.steps(k, 0).map((m) => [m.b, m.x]), [[28, 35], [21, 35], [14, 35], [7, 35]]);
+  k[28] = 1; assert.ok(dame.steps(k, 0).every((m) => m.x < 0), 'zwei Steine hintereinander sind sicher');
+  const c = Array(64).fill(-1); c[8 + 2] = 0; const m = dame.play(c, 0, dame.steps(c, 0)[0]); assert.ok(m.crown); assert.equal(m.b.filter((x) => x === 2).length, 1);
+});
+test('Mühle: Linien, Nachbarn, Schutz', () => {
+  assert.equal(mill.LINES.length, 16); assert.equal(mill.NEXT.reduce((n, l) => n + l.length, 0), 64); mill.NEXT.forEach((l, i) => l.forEach((k) => assert.ok(mill.NEXT[k].includes(i))));
+  const b = Array(24).fill(-1); b[0] = b[1] = b[2] = b[5] = 1; assert.equal(mill.mills(b, 1).length, 1); assert.deepEqual(mill.takeable(b, 1), [5]); b[5] = -1; assert.deepEqual(mill.takeable(b, 1), [0, 1, 2]);
+  assert.equal(mill.moves({ b, left: [0, 0] }, 1).length, 63); // drei Steine dürfen springen
+});
+test('Kalaha: Lager, Extrazug, Klauen, Ende', () => {
+  const b = Array(14).fill(4); b[6] = b[13] = 0;
+  const r = sow(b, 0, 2); assert.ok(r.again); assert.equal(r.b[6], 1); assert.equal(r.turn, 0);
+  const c = [1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 5, 0, 0], k = sow(c, 0, 0); assert.equal(k.took, 6); assert.equal(k.b[6], 9); assert.ok(k.done); // Gegenseite leer: Rest wandert ins Lager
+  const d = Array(14).fill(0); d[5] = 9; d[7] = 1; { const q = sow(d, 0, 5); assert.deepEqual([q.b[13], q.took, q.b[6], q.turn], [0, 2, 3, 1]); } // fremdes Lager wird übersprungen
+  for (let i = 0; i < 6; i++) assert.equal(sow(b, 0, i).b.reduce((x, y) => x + y), 48);
+});
+test('Dart und Becher: Trefferzonen', () => {
+  for (let n = 1; n <= 20; n++) for (const m of [1, 2, 3]) assert.equal(score(...spot(n, m)).v, n * m, `${m}x${n}`);
+  assert.equal(score(0, 0).v, 50); assert.equal(score(0, 10).v, 25); assert.equal(score(171, 0).v, 0);
+  for (const n of [1, 3, 6, 10]) { const l = rack(n); assert.equal(l.length, n); for (const a of l) for (const b of l) assert.ok(a === b || Math.hypot(a[0] - b[0], a[1] - b[1]) > 2 * CUP); }
+});
+test('Emoji-Rätsel und Galgenmännchen', () => {
+  assert.equal(new Set(PUZZLES.map((q) => q.a)).size, PUZZLES.length); assert.equal(new Set(PUZZLES.map((q) => q.e)).size, PUZZLES.length);
+  for (const q of PUZZLES) { assert.ok([...q.a].every((c) => LETTER.test(c) || /[ .-]/.test(c)), q.a); for (const w of [q.a, ...q.alt]) assert.equal(check(q, w), 'yes', w); }
+  const q = PUZZLES.find((x) => x.a === 'Regenbogen'); assert.equal(check(q, 'regenbogn'), 'yes'); assert.equal(check(q, 'Regen'), 'near'); assert.equal(check(q, 'Schirm'), 'no');
+  assert.deepEqual(letters('Soße'), ['S', 'O', 'E']);
 });

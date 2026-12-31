@@ -21,6 +21,12 @@ import { flips, moves, put, CORNERS } from './reversi/rules.js';
 import { near } from './hunt/rules.js';
 import { problem } from './bomb/rules.js';
 import { common } from './bomb/words.js';
+import { steps, play } from './checkers/rules.js';
+import { moves as millMoves, mills, takeable, NEXT } from './mill/rules.js';
+import { sow, pits, store } from './mancala/rules.js';
+import { spot } from './darts/rules.js';
+import { letters } from './hangman/rules.js';
+import { PUZZLES } from './emoji/puzzles.js';
 
 // Ein Zug des Bots; Satzpausen bestätigt er immer.
 export function botMove(id, v, m, s, p) {
@@ -40,6 +46,32 @@ function c4search(b, p, d, lo, hi) {
   for (const c of C4) { const at = landing(b, c); if (at < 0) continue; any = true; b[at] = p; const v = lineAt(b, at) ? 10000 + d : -c4search(b, 1 - p, d - 1, -hi, -lo); b[at] = -1; if (v > lo) lo = v; if (lo >= hi) return lo; }
   return any ? lo : 0;
 }
+// Dame, Mühle und Kalaha: gleiche Suche, nur andere Züge. kids liefert [Zug, Folgestand], turn sagt, wer dann dran ist.
+function search(st, p, d, lo, hi, g) {
+  const kids = d > 0 ? g.kids(st) : [];
+  if (!kids.length) return g.rate(st, p, d);
+  const max = st.turn === p; let best = max ? -1e9 : 1e9;
+  for (const [, n] of kids) { const v = search(n, p, d - 1, lo, hi, g); if (max) { best = Math.max(best, v); lo = Math.max(lo, v); } else { best = Math.min(best, v); hi = Math.min(hi, v); } if (lo >= hi) break; }
+  return best;
+}
+const choose = (st, p, d, fuzz, g) => g.kids(st).map(([a, n]) => [search(n, p, d - 1, -1e9, 1e9, g) + R() * fuzz, a]).sort((a, b) => b[0] - a[0])[0]?.[1];
+const DAME = {
+  kids: (s) => steps(s.b, s.turn, s.must).map((m) => [{ a: m.a, b: m.b }, play(s.b, s.turn, m)]),
+  rate: (s, p, d) => { if (!steps(s.b, s.turn, s.must).length) return s.turn === p ? -9e5 - d : 9e5 + d; let n = 0; s.b.forEach((x, i) => { if (x < 0) return; const q = x % 2, r = i >> 3; n += (x > 1 ? 34 : 10 + (q ? r : 7 - r) * 0.5 + ((q ? r === 0 : r === 7) ? 1.5 : 0)) * (q === p ? 1 : -1); }); return n; },
+};
+const MUEHLE = {
+  kids(s) {
+    const p = s.turn, o = 1 - p; if (s.left[p] === 0 && s.b.filter((x) => x === p).length < 3) return [];
+    if (s.take) return takeable(s.b, o).map((i) => { const b = [...s.b]; b[i] = -1; return [{ t: 'take', i }, { b, left: s.left, take: false, turn: o }]; });
+    return millMoves(s, p).map((m) => { const b = [...s.b], left = [...s.left]; if (m.a >= 0) b[m.a] = -1; else left[p]--; b[m.b] = p; const hit = mills(b, m.b).length > 0; return [{ t: 'move', ...m }, { b, left, take: hit, turn: hit ? p : o }]; });
+  },
+  rate(s, p, d) { const n = [0, 0], free = [0, 0]; s.b.forEach((x, i) => { if (x < 0) return; n[x]++; for (const k of NEXT[i]) if (s.b[k] < 0) free[x]++; }); for (const q of [0, 1]) if (!s.left[q] && (n[q] < 3 || (!free[q] && n[q] > 3))) return (q === p ? -1 : 1) * (9e5 + d); const o = 1 - p, t = s.take ? (s.turn === p ? 9 : -9) : 0; return (n[p] + s.left[p] - n[o] - s.left[o]) * 10 + (free[p] - free[o]) * 0.6 + t; },
+};
+const KALAHA = { kids: (s) => (s.done ? [] : pits(s.turn).filter((i) => s.b[i]).map((i) => [{ i }, sow(s.b, s.turn, i)])), rate: (s, p) => s.b[store(p)] - s.b[store(1 - p)] };
+const wobble = (sd) => { const r = sd * Math.sqrt(-2 * Math.log(1 - R())), a = R() * 6.283; return [r * Math.cos(a), r * Math.sin(a)]; };
+// Dart: Worauf zielen bei so viel Rest?
+const aimAt = (rest, lv) => (rest > 60 ? (lv ? [20, 3] : [20, 1]) : rest === 50 ? [25, 2] : rest > 40 ? [rest - 40, 1] : rest > 20 ? (rest % 2 || lv < 2 ? [rest - 20, 1] : [rest / 2, 2]) : [rest, 1]);
+
 // Minigolf: Entfernung zum Loch um Hindernisse herum
 const fields = {};
 function golfField(k) {
@@ -245,4 +277,17 @@ export const BOTS = {
     const list = v.can.map((i) => { const b = put(v.b, i, p); let q = m.lv ? rate(b, p) : flips(v.b, i, p).length; if (m.lv === 2) { const a = moves(b, 1 - p); q = a.length ? Math.min(...a.map((k) => rate(put(b, k, 1 - p), p))) : 90; } return [q + R() * [12, 4, 1][m.lv] + (CORNERS.includes(i) ? 30 : 0), i]; }).sort((a, b) => b[0] - a[0]);
     return { a: { i: list[0][1] }, ms: ms(800, 1600) };
   },
+  checkers: (v, m, s, p) => (v.turn !== p ? null : { a: choose(v, p, [1, 4, 7][m.lv], [14, 3, 0.5][m.lv], DAME), ms: ms(900, 1700) }),
+  mill: (v, m, s, p) => (v.turn !== p ? null : { a: choose(v, p, [1, 2, 4][m.lv] - (m.lv === 2 && v.can.length > 18 ? 1 : 0), [9, 2.5, 0.8][m.lv], MUEHLE), ms: v.take ? 1500 : ms(900, 1700) }),
+  mancala: (v, m, s, p) => (v.turn !== p ? null : { a: choose(v, p, [1, 4, 8][m.lv], [4, 1.2, 0.2][m.lv], KALAHA), ms: 1500 + (v.last ? Math.min(2400, v.last.way.length * 170) : 0) + int(500) }), // wartet, bis die Steine verteilt sind
+  cups(v, m, s, p) { if (v.turn !== p) return null; const c = any(v.cups[1 - p].filter(Boolean)), [x, y] = wobble([9.5, 7.5, 5.5][m.lv]); return { a: { x: c[0] + x, y: c[1] + y }, ms: ms(2300, 3200) }; },
+  darts(v, m, s, p) { if (v.turn !== p) return null; const [x, y] = spot(...aimAt(v.left[p], m.lv)), [a, b] = wobble([27, 17, 10][m.lv]); return { a: { x: x + a, y: y + b }, ms: v.darts.length ? ms(1100, 1700) : ms(2100, 2800) }; },
+  hangman(v, m, s, p) {
+    if (v.phase === 'write') return v.sentWord ? null : { a: { t: 'write', n: v.i, w: any(TIERS[m.lv ? 1 : 0].filter((w) => w.length < 15)) }, ms: ms(2500, 5000) };
+    if (v.phase === 'show') return next(v, p, { n: v.i });
+    if (v.done[p]) return null;
+    const open = letters(s.w[p]).filter((c) => !v.got.includes(c)), miss = [...'ENIRSTADHULCGMOBWFKZVPÜÄÖJYXQ'].filter((c) => !v.got.includes(c) && !open.includes(c));
+    return { a: { t: 'guess', n: v.i, c: R() < [0.5, 0.63, 0.78][m.lv] || !miss.length ? any(open) : any(miss.slice(0, 6)) }, ms: ms(...[[3500, 7000], [2600, 5500], [1800, 4200]][m.lv]) };
+  },
+  emoji(v, m, s, p) { if (v.phase === 'show') return next(v, p, { n: v.i }); return v.got[p] || v.quit[p] ? null : { a: { t: 'guess', n: v.i, w: PUZZLES[s.q].a }, ms: ms(...[[20000, 56000], [13000, 46000], [7000, 34000]][m.lv]) }; },
 };

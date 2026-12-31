@@ -18,5 +18,12 @@ import chess from './chess/rules.js';
 import hunt from './hunt/rules.js';
 import reversi from './reversi/rules.js';
 import bomb from './bomb/rules.js';
+import cups from './cups/rules.js';
+import darts from './darts/rules.js';
+import checkers from './checkers/rules.js';
+import mill from './mill/rules.js';
+import mancala from './mancala/rules.js';
+import hangman from './hangman/rules.js';
+import emoji from './emoji/rules.js';
 
-export const GAMES = { connect, know, reaction, draw, ships, memory, word, boxes, dice, cards, quiz, slf, pool, golf, tanks, chess, hunt, reversi, bomb };
+export const GAMES = { connect, know, reaction, draw, ships, memory, word, boxes, dice, cards, quiz, slf, pool, golf, tanks, chess, hunt, reversi, bomb, cups, darts, checkers, mill, mancala, hangman, emoji };

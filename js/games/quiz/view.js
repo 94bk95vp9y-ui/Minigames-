@@ -37,7 +37,7 @@ export default function mount(root, api) {
     update(n, prev) {
       const fresh = key !== n.i + n.phase, sh = n.phase === 'show', first = fresh && prev?.phase === 'play' && sh; v = n; key = n.i + n.phase;
       if (fresh) { fast = null; clearInterval(tick); if (!sh) sent = n.mine !== null ? n.i : -1; }
-      root.classList.toggle('qintro', n.phase === 'intro'); prog.style.setProperty('--x', (n.i + (sh ? 1 : 0)) / n.n);
+      root.classList.toggle('qintro', n.phase === 'intro'); opts.classList.toggle('mc', n.k === 'mc' && n.phase !== 'intro'); opts.classList.toggle('cats', n.k === 'cat'); prog.style.setProperty('--x', (n.i + (sh ? 1 : 0)) / n.n);
       t.total(n.k === 'mc' ? TIMES[n.l] : n.k === 'blitz' ? BLITZ : n.k === 'est' ? 25000 : 20000); t.el.style.opacity = n.phase === 'play' ? 1 : 0;
       const name = ROUNDS[n.r][0]; cat.className = 'pill';
       if (n.phase === 'intro') { cat.textContent = `Runde ${n.r + 1} von 5`; q.textContent = name; if (fresh) { fill(opts, h('div.rbig', BADGE[n.r]), h('p.lead', ROUNDS[n.r][1])); fill(foot); api.play('radar'); if (prev) api.burst(opts.firstChild, { lv: 2 }); } return ''; }

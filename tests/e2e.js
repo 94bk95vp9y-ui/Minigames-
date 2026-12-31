@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { web, broker } from './server.js';
 import { GAMES } from '../js/games/rules.js';
+import { PUZZLES } from '../js/games/emoji/puzzles.js';
 import { common } from '../js/games/bomb/words.js';
 import { problem } from '../js/games/bomb/rules.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -314,6 +315,34 @@ PARTS['Chat und Wortbombe'] = async () => {
     await p.getByLabel('Wort abschicken').tap(); await x.until('Wort zählt', async () => (await x.s()).used.length === i + 1);
   }
   const s = await x.s(); await x.until('Explosion', async () => (await x.s()).hearts[s.turn] === 2, 20000);
+  return x;
+};
+
+PARTS['Neue Spiele: Becher, Dart, Dame, Mühle, Kalaha, Rätsel per Finger'] = async () => {
+  const x = await pair(), { A, B } = x, of = (s) => (s.turn ? B : A);
+  await x.start('cups', { wins: 1 });
+  for (let n = 1; n <= 3; n++) { // Wischen vom Ball: genau so weit, dass der vorderste Becher getroffen wird
+    const p = of(await x.s()); await x.until('Werfer bereit', () => p.getByText('Wisch vom Ball').count()); const b = await p.locator('#app canvas').boundingBox(), c = (await x.s()).cups[1 - (await x.s()).turn].filter(Boolean).sort((q, r) => q[1] - r[1])[0], k = b.width / 100, X = b.x + 50 * k, Y = b.y + 117 * k;
+    await p.mouse.move(X, Y); await p.mouse.down(); await p.mouse.move(X + c[0] / 1.15 * k / 2, Y - c[1] / 3.1 * k); await p.mouse.move(X + c[0] / 1.15 * k, Y - c[1] / 1.55 * k); await p.mouse.up();
+    await x.until('Wurf', async () => (await x.s()).n === n); assert.ok((await x.s()).last.hit >= 0, 'Wurf trifft, wohin gewischt wurde'); await wait(1700);
+  }
+  await x.start('darts', { wins: 1, from: 170 });
+  for (let n = 1; n <= 4; n++) { const p = of(await x.s()); await wait(n === 4 ? 1700 : 400); const b = await p.locator('#app canvas').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 46 / 430 * b.height); await p.mouse.down(); await wait(900); await p.mouse.up(); await x.until('Pfeil', async () => (await x.s()).n === n); const l = (await x.s()).last; assert.ok(Math.hypot(l.x, l.y) < 40, `Pfeil landet am Fadenkreuz: ${l.x}/${l.y}`); }
+  await x.start('checkers', { wins: 1 });
+  for (let i = 0; i < 10; i++) { const s = await x.s(), p = of(s), m = await p.evaluate(() => { const v = window.__session.room?.view(0).game.v; return v?.can[0]; }) || await A.evaluate(() => window.__session.room.view(0).game.v.can[0]), sq = (k) => p.getByLabel('ABCDEFGH'[k & 7] + (8 - (k >> 3)), { exact: true }); if (s.must !== m.a) await sq(m.a).tap(); await sq(m.b).tap(); await x.until('Zug', async () => (await x.s()).n === s.n + 1); await wait(350); }
+  await x.start('mill', { wins: 1 });
+  for (const [k, want] of [[0, 0], [9, 0], [1, 0], [10, 0], [2, 1]]) { const s = await x.s(); await of(s).getByLabel(`Punkt ${k + 1}`, { exact: true }).tap(); await x.until('Stein', async () => (await x.s()).n === s.n + 1); assert.equal((await x.s()).take, !!want); }
+  { const s = await x.s(); await of(s).getByText('Nimm einen Stein weg').waitFor(); await of(s).getByLabel('Punkt 10', { exact: true }).tap(); await x.until('geraubt', async () => (await x.s()).got[s.turn] === 1); }
+  await x.start('mancala', { wins: 1 });
+  { const s = await x.s(), p = of(s), at = s.turn ? 9 : 2; await p.getByLabel(`Mulde ${at}`, { exact: true }).tap(); await x.until('Extrazug', async () => (await x.s()).last?.again); await wait(1900); await p.getByLabel(`Mulde ${at + 1}`, { exact: true }).tap(); await x.until('zweiter Zug', async () => (await x.s()).n === 2); await wait(2000); for (const q of [A, B]) assert.equal(await q.locator('.kstore b').allTextContents().then((l) => l.map(Number).reduce((a, b) => a + b)), 2); }
+  await x.start('hangman', { mode: 'own', rounds: 2 });
+  const type = async (p, w) => { for (const c of w) await p.getByLabel('Tastatur').getByRole('button', { name: c, exact: true }).tap(); };
+  await type(A, 'KUH'); await A.getByRole('button', { name: 'Fertig' }).tap(); await type(B, 'EIS'); await B.getByRole('button', { name: 'Fertig' }).tap(); await x.until('raten', async () => (await x.s()).phase === 'play');
+  const hit = (p, c) => p.locator('.hkeys button', { hasText: new RegExp(`^${c}$`) }).tap();
+  for (const c of 'KUH') { await hit(B, c); await x.until(c, async () => (await x.s()).got[1].includes(c)); } for (const c of 'XQEIS') { await hit(A, c); await x.until(c, async () => (await x.s()).got[0].includes(c)); }
+  await x.until('gelöst', async () => (await x.s()).phase === 'show'); assert.deepEqual((await x.s()).pts, [84, 120]);
+  await x.start('emoji', { rounds: 6 });
+  { const q = PUZZLES[(await x.s()).q]; await B.getByLabel('Deine Lösung').tap(); await type(B, 'QQ'); await B.getByRole('button', { name: 'Raten' }).tap(); await B.locator('.etries .no').waitFor(); await B.locator('.guess input').evaluate((e, v) => { e.value = v; }, q.a); await B.getByRole('button', { name: 'Raten' }).tap(); await A.getByText('Lea hat es', { exact: false }).first().waitFor(); await A.getByRole('button', { name: 'Passe' }).tap(); await x.until('Auflösung', async () => (await x.s()).phase === 'show'); assert.ok((await x.s()).pts[1] > 100); }
   return x;
 };
 

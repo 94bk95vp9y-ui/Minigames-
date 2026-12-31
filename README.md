@@ -2,11 +2,11 @@
 
 Private Minispiele-Seite für zwei Personen, jede am eigenen Handy. Statische Webseite ohne eigenen Server, ohne Konten und ohne Schlüssel im Code.
 
-**19 Spiele:**
+**26 Spiele:**
 
-- Action: Billard, Minigolf, Panzer-Duell, Reaktions-Duell
-- Strategie: Schiffe versenken, Schach, Vier gewinnt, Reversi, Käsekästchen
-- Köpfchen und Glück: Wortbombe, Zeichnen & Raten, Kennst du mich?, Quiz-Duell, Wortduell, Wortjagd, Stadt Land Fluss, Letzte Karte, Würfel-Duell, Memory
+- Action: Becherwurf, Dart, Billard, Minigolf, Panzer-Duell, Reaktions-Duell
+- Strategie: Schiffe versenken, Schach, Vier gewinnt, Reversi, Dame, Mühle, Kalaha, Käsekästchen
+- Köpfchen und Glück: Wortbombe, Emoji-Rätsel, Galgenmännchen, Zeichnen & Raten, Kennst du mich?, Quiz-Duell, Wortduell, Wortjagd, Stadt Land Fluss, Letzte Karte, Würfel-Duell, Memory
 
 Jedes Spiel hat eine eigene Seite mit Einstellungen, Duell-Stand und Rekord. Rekorde liegen nur im Browser des jeweiligen Handys.
 
