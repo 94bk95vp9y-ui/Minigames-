@@ -4,6 +4,7 @@ import { I, DUO } from './ui/icons.js';
 import { play, buzz, sound, setSound } from './ui/sound.js';
 import { store } from './room/store.js';
 import { HostSession, GuestSession } from './room/session.js';
+import { SoloSession } from './room/solo.js';
 import { LIST, META } from './games/index.js';
 import { newCode, cleanCode, CODE_LENGTH } from './config.js';
 
@@ -56,11 +57,37 @@ function sheet(key, build, { soft, dismiss } = {}) {
   layer.replaceChildren(veil);
 }
 
-// ---------- Start ----------
-function home(prefill = '') {
+// ---------- Titelbild ----------
+const clearHash = () => history.replaceState(null, '', location.pathname + location.search);
+function soundButton() {
+  const b = h('button.round', { 'aria-label': 'Ton', svg: sound.on ? I.sound : I.mute, onclick: () => { setSound(!sound.on); b.innerHTML = sound.on ? I.sound : I.mute; } });
+  return b;
+}
+// Plätze der Spielsteine: links %, oben %, Drehung. Obere Hälfte koralle, untere türkis.
+const SPOTS = [[13, 17, -12], [37, 11, 8], [62, 16, -6], [88, 27, 12], [18, 37, 9], [52, 29, -10], [44, 73, 9], [89, 63, -9], [12, 73, 10], [36, 89, -8], [62, 88, 7], [86, 87, -12]];
+function title() {
+  sheet(null);
+  const last = store.get('last');
+  const tiles = LIST.map((id, i) => {
+    const [x, y, r] = SPOTS[i % SPOTS.length];
+    const t = h('button.tile', { tabIndex: -1, 'aria-hidden': 'true', style: { left: `${x}%`, top: `${y}%`, '--r': `${r}deg`, '--i': i }, onclick: () => { play('drop'); buzz(10); t.classList.remove('hop'); void t.offsetWidth; t.classList.add('hop'); } }, h('span', { svg: META[id].icon }));
+    return t;
+  });
+  screen = null;
+  setScreen('title', () => ({
+    el: h('section.title', h('div.splash', h('div.half.a'), h('div.half.b'), tiles, h('div.logo', h('h1', 'Revanche!'), h('p', `${LIST.length} Minispiele. Ein Duell.`)), soundButton()),
+      h('div.stack.menu',
+        last && h('button.btn.main', { onclick: () => (me.name ? enter(last.code) : lobbyDoor()) }, last.with ? `Weiter gegen ${last.with}` : 'Letzten Raum öffnen'),
+        h('button.btn', { class: last ? '' : 'main', onclick: () => { play('tap'); lobbyDoor(); } }, last ? 'Neuer Raum' : 'Zu zweit spielen'),
+        h('button.btn', { class: 'line', onclick: solo }, 'Allein gegen Robo'))),
+  }));
+}
+
+// ---------- Name, Raum erstellen oder beitreten ----------
+function lobbyDoor(invite = '') {
   sheet(null);
   const name = h('input.field', { value: me.name, placeholder: 'Dein Name', maxLength: 14, autocomplete: 'given-name', autocapitalize: 'words', enterkeyhint: 'done', 'aria-label': 'Dein Name', spellcheck: false });
-  const code = h('input.field.codefield', { value: prefill, placeholder: 'CODE', autocomplete: 'off', autocapitalize: 'characters', enterkeyhint: 'go', 'aria-label': 'Raum-Code', spellcheck: false, inputMode: 'text' });
+  const code = h('input.field.codefield', { value: invite, placeholder: 'CODE', autocomplete: 'off', autocapitalize: 'characters', enterkeyhint: 'go', 'aria-label': 'Raum-Code', spellcheck: false });
   code.addEventListener('input', () => { const c = cleanCode(code.value.includes('#') ? code.value.split('#').pop() : code.value); if (c !== code.value) code.value = c; });
   const named = () => {
     const n = name.value.trim();
@@ -74,25 +101,25 @@ function home(prefill = '') {
     if (c.length !== CODE_LENGTH) { toast(`Der Code hat ${CODE_LENGTH} Zeichen.`); code.focus(); return; }
     enter(c);
   };
-  for (const f of [name, code]) f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { f.blur(); if (f === code || prefill) join(); } });
-  const last = store.get('last');
-  const soundBtn = h('button.round', { 'aria-label': 'Ton', svg: sound.on ? I.sound : I.mute, onclick: () => { setSound(!sound.on); soundBtn.innerHTML = sound.on ? I.sound : I.mute; } });
-
-  const joinView = () => fill(actions,
-    h('label', 'Raum-Code'), code, h('button.btn.main', { onclick: join }, 'Beitreten'),
-    h('button.btn.quiet', { onclick: () => { prefill = ''; history.replaceState(null, '', location.pathname + location.search); startView(); } }, 'Zurück'));
-  const startView = () => fill(actions,
-    h('button.btn.main', { onclick: () => { if (named()) enter(newCode(), true); } }, 'Raum erstellen'),
-    h('button.btn', { onclick: () => { joinView(); code.focus(); } }, 'Raum beitreten'),
-    last && h('button.resume', { onclick: () => { if (named()) enter(last.code); } }, duo(), h('span', h('b', last.with ? `Weiter mit ${last.with}` : 'Letzten Raum öffnen'), h('small', `Raum ${last.code}, Punktestand bleibt`))));
-  const actions = h('div.stack');
+  for (const f of [name, code]) f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { f.blur(); if (f === code || invite) join(); } });
+  const joinBox = [h('label', 'Raum-Code'), code, h('button.btn', { class: invite ? 'main' : '', onclick: join }, 'Beitreten')];
   screen = null;
-  setScreen('home', () => ({
-    el: h('section.screen.home', h('div.topline', h('span'), soundBtn),
-      h('div.hero', duo(), h('h1', 'Wir Zwei'), h('p.hint', prefill ? 'Du wurdest eingeladen. Name eingeben und los.' : 'Minispiele für euch beide, jeder am eigenen Handy.')),
-      h('div.stack', h('div.stack', h('label', 'Dein Name'), name), actions)),
+  setScreen('door', () => ({
+    el: h('section.screen.door', h('div.topline', h('button.round', { 'aria-label': 'Zurück', svg: I.back, onclick: () => { clearHash(); title(); } }), h('span.brand', 'Revanche!'), soundButton()),
+      h('div.doorbody.scroll', h('div.panel', h('h2', invite ? 'Du wurdest herausgefordert!' : 'Wer spielt?'), name),
+        invite ? h('div.panel', joinBox) : [
+          h('div.panel', { class: 'p0' }, h('h2', 'Neuer Raum'), h('p', 'Du bekommst einen Link zum Verschicken.'), h('button.btn.main', { onclick: () => { if (named()) enter(newCode(), true); } }, 'Raum erstellen')),
+          h('div.panel', { class: 'p1' }, h('h2', 'Schon eingeladen?'), joinBox)])),
   }));
-  if (prefill) joinView(); else startView();
+}
+
+// ---------- Üben gegen den Bot ----------
+function solo() {
+  play('tap'); clearHash();
+  view = null; link = null; screen = null;
+  session = new SoloSession(me, { view: onView, link: (l) => { link = l; }, fx: onFx });
+  if (location.hostname === 'localhost') window.__session = session;
+  session.start(); keepAwake(); render();
 }
 
 // ---------- Raum betreten ----------
@@ -115,8 +142,8 @@ function enter(code, create = false) {
 function leave() {
   session?.leave(); session = null; view = null; link = null; closeGame();
   wake?.release?.().catch(() => {}); wake = null;
-  history.replaceState(null, '', location.pathname + location.search);
-  home();
+  clearHash();
+  title();
 }
 async function keepAwake() { try { if (session && !document.hidden) wake = await navigator.wakeLock?.request('screen'); } catch { /* nicht unterstützt */ } }
 document.addEventListener('visibilitychange', keepAwake);
@@ -132,13 +159,13 @@ function onProblem(p) {
   }[p];
   setScreen('problem', () => ({ el: h('section.screen', h('div.waiting', duo('apart'), h('h2', T[0]), h('p.hint', T[1])), h('div.stack',
     h('button.btn.main', { onclick: () => (p === 'full' ? enter(code) : location.reload()) }, p === 'full' ? 'Nochmal versuchen' : p === 'version' ? 'Neu laden' : 'Hier weiterspielen'),
-    h('button.btn.quiet', { onclick: () => { history.replaceState(null, '', location.pathname + location.search); home(); } }, 'Zur Startseite'))) }));
+    h('button.btn.quiet', { onclick: () => { clearHash(); title(); } }, 'Zur Startseite'))) }));
   sheet(null);
 }
 
 async function share() {
-  const url = inviteUrl(), text = `Spiel mit mir! Raum-Code: ${session.code}`;
-  if (navigator.share) { try { await navigator.share({ title: 'Wir Zwei', text, url }); } catch (e) { if (e.name !== 'AbortError') copy(); } } else copy();
+  const url = inviteUrl(), text = `Ich fordere dich heraus! Raum-Code: ${session.code}`;
+  if (navigator.share) { try { await navigator.share({ title: 'Revanche!', text, url }); } catch (e) { if (e.name !== 'AbortError') copy(); } } else copy();
 }
 async function copy() {
   const url = inviteUrl();
@@ -149,7 +176,7 @@ async function copy() {
 function onView(v) {
   const old = view;
   view = v;
-  if (v.players[1]) store.set('last', { code: v.code, with: v.players[1 - v.me].name });
+  if (v.players[1] && !session?.solo) store.set('last', { code: v.code, with: v.players[1 - v.me].name });
   if (v.phase === 'result' && old?.phase !== 'result') {
     resultAt = Date.now() + (old ? 1900 : 0);
     setTimeout(render, resultAt - Date.now() + 20);
@@ -202,19 +229,18 @@ function linkText() {
 function renderLobby() {
   closeGame();
   const s = setScreen('lobby', () => {
-    const soundBtn = h('button.round', { 'aria-label': 'Ton', svg: sound.on ? I.sound : I.mute, onclick: () => { setSound(!sound.on); soundBtn.innerHTML = sound.on ? I.sound : I.mute; } });
     const head = h('div.versus'), line = h('div.linkline'), tallies = {};
     const list = h('div.grid.scroll', LIST.map((id) => {
       const m = META[id];
       return h('button.gcard', { onclick: () => detail(id) }, h('span.ico', { svg: m.icon }), h('h3', m.name), h('p', m.tagline), tallies[id] = h('span.tally'));
-    }), h('button.gcard.wide', { onclick: () => detail(LIST[Math.floor(Math.random() * LIST.length)]) }, h('span', { svg: I.dice }), 'Such eins für uns aus'));
-    return { head, line, tallies, el: h('section.screen.lobby', h('div.topline', h('button.round', { 'aria-label': 'Raum verlassen', svg: I.close, onclick: askLeave }), h('button.btn.quiet', { onclick: share, style: { width: 'auto' } }, `Raum ${view.code}`), soundBtn), head, line, list) };
+    }), h('button.gcard.wide', { onclick: () => detail(LIST[Math.floor(Math.random() * LIST.length)]) }, h('span', { svg: I.dice }), session.solo ? 'Such eins für mich aus' : 'Such eins für uns aus'));
+    return { head, line, tallies, el: h('section.screen.lobby', h('div.topline', h('button.round', { 'aria-label': 'Raum verlassen', svg: I.close, onclick: askLeave }), session.solo ? h('span.pill', 'Übungsmodus') : h('button.btn.quiet', { onclick: share, style: { width: 'auto' } }, `Raum ${view.code}`), soundButton()), head, line, list) };
   });
   const m = view.me, o = 1 - m, ok = link?.peer === 'online' && link.self === 'online';
   const side = (p) => h('div', { class: pc(p) }, h('div.who', view.players[p].name), h('div.score', view.score[p]));
   const key = JSON.stringify([view.players, view.score, ok]);
   if (s.key !== key) { s.key = key; fill(s.head, side(m), duo(ok ? '' : 'apart'), side(o)); if (m === 1) s.head.querySelector('.duo').style.transform = 'scaleX(-1)'; }
-  s.line.textContent = linkText() || 'Tippt auf ein Spiel';
+  s.line.textContent = linkText() || (session.solo ? 'Tippe auf ein Spiel' : 'Tippt auf ein Spiel');
   for (const id of LIST) { const t = view.tally[id]; s.tallies[id].textContent = t && t[0] + t[1] ? `${t[m]} : ${t[o]}` : ''; }
 }
 
@@ -228,12 +254,12 @@ function renderSheets() {
   const o = other(), gone = ['offline', 'left', 'none'].includes(link?.peer) || link?.self === 'offline';
 
   if (asking) {
-    const g = view.phase !== 'lobby';
-    sheet('leave' + g, () => [h('h2', g ? 'Spiel beenden?' : 'Raum verlassen?'),
-      h('p.hint', g ? 'Ihr landet beide in der Lobby. Diese Runde zählt dann nicht.' : 'Euer Punktestand bleibt gespeichert. Ihr könnt später weiterspielen.'),
+    const g = view.phase !== 'lobby', alone = session.solo, out = alone ? 'Üben beenden' : 'Raum verlassen';
+    sheet('leave' + g, () => [h('h2', g ? 'Spiel beenden?' : `${out}?`),
+      h('p.hint', g ? (alone ? 'Diese Runde zählt dann nicht.' : 'Ihr landet beide in der Lobby. Diese Runde zählt dann nicht.') : alone ? 'Der Punktestand gegen Robo wird nicht gespeichert.' : 'Euer Punktestand bleibt gespeichert. Ihr könnt später weiterspielen.'),
       h('button.btn.main', { onclick: close }, 'Weiterspielen'),
       g && h('button.btn', { onclick: () => { asking = false; session.act({ t: 'lobby', seq: view.seq }); render(); } }, 'Zur Lobby'),
-      h('button.btn.quiet', { onclick: () => { asking = false; leave(); } }, 'Raum verlassen')], { dismiss: close });
+      h('button.btn.quiet', { onclick: () => { asking = false; leave(); } }, out)], { dismiss: close });
     return;
   }
   if (gone && view.phase !== 'lobby') {
@@ -272,7 +298,7 @@ function renderSheets() {
       h('button.btn.main', { onclick: () => {
         if (link?.peer !== 'online' && link?.peer !== 'shaky') { toast(linkText() || 'Keine Verbindung'); return; }
         picked = null; session.act({ t: 'propose', g: id }); sheet('sent', () => [h('span.ico', { svg: mt.icon }), h('h2', `${mt.name}?`), h('p.hint.dots', `Warte auf ${o}`)]);
-      } }, `${o} fragen`), h('button.btn.quiet', { onclick: close }, 'Zurück')], { dismiss: close });
+      } }, session.solo ? 'Spielen' : `${o} fragen`), h('button.btn.quiet', { onclick: close }, 'Zurück')], { dismiss: close });
     return;
   }
   if (sheetKey === 'sent' && view.phase === 'lobby' && session.pending?.length) return;
@@ -343,7 +369,8 @@ function boot() {
   if (!crypto.subtle) { fill(app, h('section.screen', h('div.waiting', h('h2', 'Sichere Verbindung nötig'), h('p.hint', 'Bitte öffne die Seite mit https://')))); return; }
   const code = cleanCode(location.hash.slice(1));
   if (code.length === CODE_LENGTH && me.name && store.get('last')?.code === code) enter(code); // Neuladen: direkt zurück
-  else home(code.length === CODE_LENGTH ? code : '');
+  else if (code.length === CODE_LENGTH) lobbyDoor(code);
+  else title();
 }
 addEventListener('hashchange', () => { const c = cleanCode(location.hash.slice(1)); if (c.length === CODE_LENGTH && c !== session?.code) location.reload(); });
 boot();

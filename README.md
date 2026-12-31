@@ -1,4 +1,4 @@
-# Wir Zwei
+# Revanche!
 
 Private Minispiele-Seite für zwei Personen, jede am eigenen Handy. Statische Webseite ohne eigenen Server, ohne Konten und ohne Schlüssel im Code.
 
@@ -7,6 +7,10 @@ Private Minispiele-Seite für zwei Personen, jede am eigenen Handy. Statische We
 ## Online stellen
 
 GitHub: *Settings → Pages → Build and deployment → Deploy from a branch*, Branch wählen, Ordner `/ (root)`, speichern. Es gibt keinen Build-Schritt.
+
+## Allein testen
+
+Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`) spielt alle Spiele mit, ohne Internetverbindung. Um die echte Verbindung allein zu prüfen: Raum erstellen und den Link in einem privaten Tab oder auf einem zweiten Gerät öffnen.
 
 ## So funktioniert es
 
@@ -20,7 +24,7 @@ GitHub: *Settings → Pages → Build and deployment → Deploy from a branch*, 
 | Pfad | Inhalt |
 |---|---|
 | `js/net/` | Verbindung und Verschlüsselung |
-| `js/room/` | Raum, Punktestand, Wiederverbinden |
+| `js/room/` | Raum, Punktestand, Wiederverbinden, Übungsmodus |
 | `js/main.js`, `js/ui/` | Start, Lobby, Ergebnis, Bausteine |
 | `js/games/<spiel>/rules.js` | Regeln (ohne Oberfläche, laufen beim Ersteller) |
 | `js/games/<spiel>/view.js` | Darstellung |
@@ -44,7 +48,7 @@ export default {
 ```
 
 2. `js/games/<id>/view.js` anlegen: `mount(root, api)` baut die Oberfläche und gibt `{ update(v, prev), destroy?(), fx?(d) }` zurück. `api.act(a)` sendet einen Zug.
-3. In `js/games/index.js` Name, Symbol, Regeln und `mount` eintragen, in `tests/rules.test.js` einen Zufallsspieler ergänzen.
+3. In `js/games/index.js` Name, Symbol, Regeln und `mount` eintragen, in `js/games/bots.js` einen Übungsgegner und in `tests/rules.test.js` einen Zufallsspieler ergänzen.
 
 Lobby, Punkte, Revanche und Wiederverbinden funktionieren dann von selbst.
 

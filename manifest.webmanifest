@@ -1,5 +1,5 @@
 {
-  "name": "Wir Zwei", "short_name": "Wir Zwei", "lang": "de",
+  "name": "Revanche!", "short_name": "Revanche!", "lang": "de",
   "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
   "background_color": "#1b1222", "theme_color": "#1b1222",
   "icons": [

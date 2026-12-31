@@ -1,0 +1,89 @@
+// Übungsmodus: dieselbe Raumlogik wie online, aber ohne Netz und mit einem Bot als Gast.
+// Bietet der Oberfläche dieselben Methoden wie die Sitzungen in session.js.
+import { Room } from './room.js';
+import { BOTS } from '../games/bots.js';
+import { SKETCHES } from '../games/draw/sketches.js';
+
+// Ändert sich einer dieser Werte, überlegt der Bot neu.
+const KEYS = ['phase', 'step', 'i', 'round', 'turn', 'open', 'drew', 'ok'];
+
+export class SoloSession {
+  solo = true;
+  code = 'SOLO';
+
+  constructor(me, on) {
+    this.on = on;
+    this.room = Room.create(this.code, { id: me.id, name: me.name || 'Du' });
+    this.room.d.players[1] = { id: 'bot', name: 'Robo' };
+  }
+
+  start() {
+    this.last = Date.now();
+    this.clock = setInterval(() => { const now = Date.now(), dt = now - this.last; this.last = now; if (this.room.tick(now, dt, document.hidden)) this.#changed(); }, 200);
+    this.on.link(this.link());
+    this.on.view(this.room.view(0));
+  }
+
+  link() { return { self: 'online', peer: 'online', ago: 0 }; }
+  reconnect() {}
+  act(a) { if (this.room.act(0, a)) this.#changed(); }
+  leave() { this.closed = true; clearInterval(this.clock); clearInterval(this.pen); clearTimeout(this.timer); }
+
+  #changed() {
+    if (this.closed) return;
+    this.on.view(this.room.view(0));
+    this.#think();
+    this.#sketch();
+  }
+
+  #plan() {
+    const d = this.room.d;
+    if (d.phase === 'lobby') return d.proposal?.by === 0 ? { key: 'p' + d.proposal.g, ms: 900, a: { t: 'accept', g: d.proposal.g } } : null;
+    if (d.phase === 'result') return d.again[0] ? { key: 'again', ms: 900, a: { t: 'again', seq: d.seq } } : null;
+    if (this.seq !== d.seq) { this.seq = d.seq; this.memo = {}; }
+    const v = this.room.view(1).game.v, m = BOTS[d.game.id](v, this.memo, d.game.s, 1);
+    return m && { key: JSON.stringify([d.seq, ...KEYS.map((k) => v[k])]), ms: m.ms, before: m.before, a: { t: 'game', seq: d.seq, a: m.a } };
+  }
+
+  #think() {
+    const plan = this.#plan();
+    if (this.timer && plan?.key === this.key) return; // denkt schon darüber nach
+    clearTimeout(this.timer);
+    this.timer = null; this.key = plan?.key;
+    if (!plan) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      plan.before?.();
+      if (this.room.act(1, plan.a)) this.#changed(); else this.#think();
+    }, plan.ms);
+  }
+
+  // Der Bot zeichnet seine Skizze Strich für Strich.
+  #sketch() {
+    const d = this.room.d, s = d.game?.id === 'draw' ? d.game.s : null, key = s && `${this.code}/${d.seq}/${s.i}`;
+    const on = d.phase === 'game' && s?.phase === 'draw' && s.drawer === 1;
+    if (!on) { clearInterval(this.pen); this.drawing = null; return; }
+    if (this.drawing === key) return;
+    this.drawing = key; this.ops = [];
+    const todo = (SKETCHES[s.word] || []).flatMap(([c, w, pts]) => {
+      const out = [['b', c, w], ['p', pts[0], pts[1]]];
+      for (let i = 2; i < pts.length; i += 2) { // lange Linien in kleine Schritte teilen
+        const [x, y, u, v] = pts.slice(i - 2, i + 2), n = Math.max(1, Math.ceil(Math.hypot(u - x, v - y) / 28));
+        for (let k = 1; k <= n; k++) out.push(['p', Math.round(x + (u - x) * k / n), Math.round(y + (v - y) * k / n)]);
+      }
+      return out;
+    });
+    clearInterval(this.pen);
+    this.pen = setInterval(() => {
+      if (!todo.length) { clearInterval(this.pen); return; }
+      const o = todo.splice(0, 1), f = this.ops.length;
+      this.ops.push(...o);
+      this.on.fx({ g: d.seq, d: { k: key, f, o } });
+    }, 75);
+  }
+
+  fx(m) { // fehlende Schritte nachliefern
+    if (m.d?.need >= 0 && m.d.k === this.drawing) this.on.fx({ g: m.g, d: { k: m.d.k, f: m.d.need, o: this.ops.slice(m.d.need) } });
+    if (m.e) setTimeout(() => { if (!this.closed) this.on.fx({ e: ['😂', '😜', '🔥', '👏'][Math.floor(Math.random() * 4)] }); }, 900);
+  }
+}

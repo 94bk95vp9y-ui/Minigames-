@@ -22,6 +22,7 @@ async function pair({ a = 'iPhone 13', b = 'Galaxy S9+' } = {}) {
   };
   const x = { url, brokers, ports, errors, page, A: await page(a), B: await page(b) };
   await x.A.goto(url);
+  await x.A.getByText('Zu zweit spielen').tap();
   await x.A.getByLabel('Dein Name').fill('Tom');
   await x.A.getByText('Raum erstellen').tap();
   x.code = await x.A.locator('.code').textContent();
@@ -104,7 +105,7 @@ const PARTS = {
     await C.getByText('Nochmal versuchen').tap(); await C.waitForSelector('.lobby');
     await A.getByText('Max ist da!').waitFor();
     // Falscher Code
-    const D = await x.page('Pixel 5'); await D.goto(x.url); await D.getByLabel('Dein Name').fill('<b>x</b>'); await D.getByText('Raum beitreten').tap(); await D.getByLabel('Raum-Code').fill('zzzzzz'); await D.getByRole('button', { name: 'Beitreten' }).tap();
+    const D = await x.page('Pixel 5'); await D.goto(x.url); await D.getByText('Zu zweit spielen').tap(); await D.getByLabel('Dein Name').fill('<b>x</b>'); await D.getByLabel('Raum-Code').fill('zzzzzz'); await D.getByRole('button', { name: 'Beitreten' }).tap();
     await D.getByText('Raum noch nicht gefunden').waitFor();
     return x;
   },
@@ -211,6 +212,30 @@ const PARTS = {
     assert.deepEqual((await x.s()).pts, [5 + 20 + 0 + 20 + 20, 5]);
     return x;
   },
+};
+
+// Übungsmodus: jedes Spiel startet, und der Bot tut von allein etwas.
+PARTS['Allein gegen Robo: alle Spiele starten, der Bot zieht'] = async () => {
+  const errors = [], p = await (await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 })).newPage(); p.setDefaultTimeout(12000);
+  p.on('pageerror', (e) => errors.push(e.stack)); let sockets = 0; p.on('websocket', () => sockets++);
+  await p.goto(`http://localhost:${PORT}/`); await p.getByText('Allein gegen Robo').tap();
+  const names = await p.locator('.gcard h3').allTextContents(); assert.equal(names.length, 12);
+  await p.evaluate(() => { const r = window.__session.room, f = r.act.bind(r); r.act = (q, a, t) => { const ok = f(q, a, t); if (q === 1 && ok && a.t === 'game') window.__bot++; return ok; }; });
+  for (const n of names) {
+    // Erster Zufallswert bestimmt, wer beginnt: hier immer der Bot.
+    await p.evaluate(() => { let k = 0; window.__bot = 0; window.__session.room.rng = () => (k++ ? Math.random() : 0.9); });
+    await p.locator('.gcard', { has: p.getByRole('heading', { name: n, exact: true }) }).tap(); await p.getByRole('button', { name: 'Spielen', exact: true }).tap();
+    await p.waitForSelector('.game'); await p.waitForFunction(() => window.__bot > 0, null, { timeout: 20000 });
+    if (n === 'Zeichnen & Raten') { await p.locator('.guess').waitFor(); await p.waitForFunction(() => { const c = document.querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, 900, 900).data; let k = 0; for (let i = 2; i < d.length; i += 4) if (d[i] < 200) k++; return k > 1500; }); }
+    await p.getByLabel('Spiel beenden').tap(); await p.getByRole('button', { name: 'Zur Lobby' }).tap(); await p.waitForSelector('.lobby');
+  }
+  // Eine Partie bis zur Revanche
+  await p.evaluate(() => { const s = window.__session; s.act({ t: 'propose', g: 'connect' }); }); await p.waitForSelector('.game');
+  for (let i = 0; i < 25; i++) { const g = await p.evaluate(() => { const d = window.__session.room.d; return { ph: d.phase, t: d.game.s.turn, c: d.game.s.b.findIndex((x) => x < 0) }; }); if (g.ph !== 'game') break; if (g.t === 0) await p.getByLabel(`Spalte ${g.c + 1}`).tap(); await wait(400); if (g.t === 1) await p.waitForFunction(() => { const d = window.__session.room.d; return d.phase !== 'game' || d.game.s.turn === 0; }); }
+  await p.getByRole('button', { name: 'Revanche' }).tap(); await p.waitForFunction(() => window.__session.room.d.phase === 'game');
+  assert.equal(sockets, 0, 'Übungsmodus bleibt offline');
+  assert.equal(await p.evaluate(() => localStorage.getItem('wirzwei:last')), null);
+  return { errors };
 };
 
 const only = process.argv[2];
