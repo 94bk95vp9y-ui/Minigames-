@@ -263,18 +263,18 @@ PARTS['Billard, Minigolf, Panzer, Schach, Reversi und Wortjagd per Finger'] = as
     await x.draw(A, '.hboard', pts, 8); await A.locator('.hlist').getByText(word, { exact: true }).waitFor(); }
   return x;
 };
-PARTS['Allein gegen Robo: alle Spiele starten, der Bot zieht'] = async () => {
+for (const half of [0, 1]) PARTS[`Allein gegen Robo: alle Spiele starten, der Bot zieht (${half + 1}/2)`] = async () => {
   const errors = [], p = await (await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 })).newPage(); p.setDefaultTimeout(12000);
   p.on('pageerror', (e) => errors.push(e.stack)); let sockets = 0; p.on('websocket', () => sockets++);
   await p.goto(`http://localhost:${PORT}/`); await p.getByText('Allein gegen Robo').tap();
   const names = await p.locator('.gcard h3').allTextContents(); assert.equal(names.length, Object.keys(GAMES).length);
   await p.evaluate(() => { const r = window.__session.room, f = r.act.bind(r); r.act = (q, a, t) => { const ok = f(q, a, t); if (q === 1 && ok && a.t === 'game') window.__bot++; return ok; }; });
   await p.evaluate(() => { window.__session.level = 2; });
-  for (const n of names) {
+  for (const n of names.filter((_, i) => i % 2 === half)) {
     // Erster Zufallswert bestimmt, wer beginnt: hier immer der Bot.
     await p.evaluate(() => { let k = 0; window.__bot = 0; window.__session.room.rng = () => (k++ ? Math.random() : 0.9); });
     await p.locator('.gcard', { has: p.getByRole('heading', { name: n, exact: true }) }).tap(); await p.getByRole('button', { name: 'Spielen', exact: true }).tap();
-    await p.waitForSelector('.game'); await p.waitForFunction(() => window.__bot > 0, null, { timeout: 20000 });
+    await p.waitForSelector('.game'); await p.waitForFunction(() => window.__bot > 0, null, { timeout: 40000 }).catch(() => assert.fail(`${n}: Robo zieht nicht`)); // Beim Emoji-Rätsel überlegt er bis zu 34 Sekunden
     if (n === 'Zeichnen & Raten') { await p.locator('.guess').waitFor(); await p.waitForFunction(() => { const c = document.querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, 900, 900).data; let k = 0; for (let i = 2; i < d.length; i += 4) if (d[i] < 200) k++; return k > 1500; }); }
     await p.getByLabel('Spiel beenden').tap(); await p.getByRole('button', { name: 'Zur Lobby' }).tap(); await p.waitForSelector('.lobby');
   }
