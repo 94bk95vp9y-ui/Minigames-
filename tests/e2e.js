@@ -283,6 +283,18 @@ PARTS['Allein gegen Robo: alle Spiele starten, der Bot zieht'] = async () => {
   return { errors };
 };
 
+// Echtes Wischen mit dem Finger: Lobby und jede Spielseite müssen bis ganz unten erreichbar sein.
+PARTS['Wischen: Lobby und Spielseiten scrollen bis zum Ende'] = async () => {
+  const errors = [], c = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 }), p = await c.newPage(), cdp = await c.newCDPSession(p); p.setDefaultTimeout(12000); p.on('pageerror', (e) => errors.push(e.stack));
+  const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 180, y }] });
+  const down = async (sel, n) => { for (let i = 0; i < n; i++) { await touch('touchStart', 540); for (let y = 500; y >= 200; y -= 60) { await touch('touchMove', y); await wait(16); } await touch('touchEnd'); await wait(350); } await wait(600); const [top, max] = await p.locator(sel).evaluate((e) => [e.scrollTop, e.scrollHeight - e.clientHeight]); assert.ok(max < 5 || top > max - 5, `${sel}: ${top} von ${max}`); };
+  await p.goto(`http://localhost:${PORT}/`); await p.getByText('Allein gegen Robo').tap(); await p.waitForSelector('.lobby');
+  await down('.lobby .grid', 8);
+  const box = await p.locator('.gcard').last().boundingBox(); assert.ok(box.y + box.height <= 664, 'letzte Karte ganz sichtbar');
+  for (let i = 0; i < 18; i += 4) { await p.locator('.gcard').nth(i).tap(); await p.waitForSelector('.hub'); await down('.hubscroll', 5); await p.locator('.hub .round').first().evaluate((e) => e.click()); await p.waitForSelector('.lobby'); }
+  return { errors };
+};
+
 const only = process.argv[2];
 const results = await Promise.all(Object.entries(PARTS).filter(([n]) => !only || n.includes(only)).map(async ([name, run]) => {
   const t = Date.now();
