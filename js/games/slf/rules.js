@@ -45,7 +45,7 @@ export default {
   },
   // Nach Ablauf bleibt kurz Zeit, damit beide Handys ihre letzten Eingaben abliefern.
   timeout(s, x) { if (s.phase === 'collect') s.phase = 'judge'; else { s.phase = 'collect'; s.deadline = x.now + 3000; } },
-  result: (s) => (s.over ? { ...byPoints(s.pts, `${s.letters.length} Runden gespielt`), best: s.top, feats: [0, 1].map((p) => [s.stops[p] >= 3 && 'stopp', s.solo[p] >= 5 && 'einzig'].filter(Boolean)), rows: [['Punkte', ...s.pts], ['Beste Runde', ...s.top], ['Zuerst gestoppt', ...s.stops]] } : null),
+  result: (s) => (s.over ? { ...byPoints(s.pts, `${s.letters.length} Runden gespielt`), best: s.top, rows: [['Punkte', ...s.pts], ['Beste Runde', ...s.top], ['Zuerst gestoppt', ...s.stops]] } : null),
   view(s, p) {
     const j = s.phase === 'judge';
     return { i: s.i, total: s.letters.length, letter: s.letters[s.i], cats: s.cats.map((c) => CATS[c]), phase: s.phase, by: s.by, sent: s.sent, ok: s.ok, points: s.pts, mine: s.a[p], theirs: j ? s.a[1 - p] : null, veto: s.veto[p], vetoed: s.veto[1 - p], gains: j ? [gains(s)[p], gains(s)[1 - p]] : null };

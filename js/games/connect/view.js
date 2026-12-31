@@ -21,7 +21,8 @@ export default function mount(root, api) {
         setTimeout(() => { fill(fx, h('span.blast', { style: { left: `${(c + 0.5) / 7 * 100}%`, top: `${(r + 0.5) / 6 * 100}%` } })); api.play('boom'); api.buzz(80); if (v === n) paint(false); setTimeout(() => fill(fx), 600); }, 420); return;
       }
       paint(prev);
-      if (prev && n.last !== prev.last && n.last >= 0) { api.play('drop'); api.buzz(10); }
+      if (prev && n.last !== prev.last && n.last >= 0) { api.play('drop'); setTimeout(() => { api.play('land'); api.buzz(12); api.shake(cells[n.last].firstChild, 0.4); }, 330); }
+      if (prev && n.win && !prev.win) { const w = [...n.win].sort((a, b) => a - b), p = n.b[w[0]]; busy = performance.now() + 1150; w.forEach((i, k) => setTimeout(() => { api.step(k * 2); api.bump(cells[i], 1.25); if (k < w.length - 1) api.burst(cells[i], { lv: 1 }); else api.hit(cells[i], { p, mine: p === me, lv: 3, k: 6 }); }, 430 + k * 140)); }
     },
   };
 }

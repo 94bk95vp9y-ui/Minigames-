@@ -19,7 +19,7 @@ export default function mount(root, api) {
         for (const [el, x, y] of [[a, dx, dy], [b, -dx, -dy]]) el.animate?.([{ transform: 'none', zIndex: 5 }, { transform: `translate(${x}px, ${y}px) scale(1.12)`, zIndex: 5 }], { duration: 850, easing: 'ease-in-out' });
         api.toast('Wirbel! Zwei Karten tauschen die Plätze.', 1500); api.play('turn');
       }
-      if (n.points[0] + n.points[1] > prev.points[0] + prev.points[1]) { api.play('good'); api.buzz(20); } else if (n.busy && !prev.busy) api.play('bad'); else if (n.open.length > prev.open.length && n.turn !== api.me) api.play('flip');
+      if (n.points[0] + n.points[1] > prev.points[0] + prev.points[1]) { const p = n.points[0] > prev.points[0] ? 0 : 1; cards.map((c, i) => (n.own[i] >= 0 && prev.own[i] < 0 ? c.el : 0)).filter(Boolean).forEach((el, k) => (k ? api.burst(el, { lv: 1 }) : api.hit(el, { p, mine: p === api.me, k: (n.run || 1) * 2 - 2, lv: n.run > 3 ? 3 : n.run > 1 ? 2 : 1, text: n.run > 1 ? `${n.run} in Folge!` : '' }))); } else if (n.busy && !prev.busy) api.play('bad'); else if (n.open.length > prev.open.length && n.turn !== api.me) api.play('flip');
       if (n.run > 1) return n.turn === api.me ? `${n.run} Paare in Folge! Weiter!` : `${api.names[n.turn] ?? ''} hat ${n.run} in Folge`;
       if (n.wirbel && n.turn === api.me) return `Du bist dran · Wirbel in ${3 - n.miss % 3}`;
     },

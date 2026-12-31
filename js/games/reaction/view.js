@@ -136,7 +136,7 @@ export default function mount(root, api) {
         else if (v.phase === 'play') { if (v.done[me]) fill(root, h('p.hint', `Warte auf ${api.names[o]} …`)); else play(v); } else {
           const side = (p, r) => h('div', { class: pc(p) + (v.won === p ? ' best' : '') }, h('div.who', p === me ? 'Du' : api.names[p]), h('div.bigres', fmt(r, v.k)));
           fill(root, h('div.qbox', h('span.pill', name), h('h2.bigq', v.won < 0 ? 'Genau gleich!' : v.won === me ? (v.final ? 'Zwei Punkte für dich!' : 'Punkt für dich!') : `Punkt für ${api.names[o]}!`)), h('div.duel', side(me, v.mine), side(o, v.theirs)), nextButton(api, v.ok, { t: 'ok', n: v.i }));
-          if (prev?.phase === 'play') api.play(v.won === me ? 'good' : 'bad');
+          if (prev?.phase === 'play') { if (v.won === me) api.hit(root.querySelector('.bigres'), { lv: v.final ? 3 : 2 }); else api.play('bad'); }
         }
       }
       return v.phase === 'play' ? name : head;

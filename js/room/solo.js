@@ -64,7 +64,7 @@ export class SoloSession {
 
   // Der Bot zeichnet seine Skizze Strich für Strich.
   #sketch() {
-    const d = this.room.d, s = d.game?.id === 'draw' ? d.game.s : null, key = s && `${this.code}/${d.seq}/${s.i}`;
+    const d = this.room.d, s = d.game?.id === 'draw' ? d.game.s : null, key = s && 'bild' + s.pic;
     const on = d.phase === 'game' && s?.phase === 'draw' && s.drawer === 1;
     if (!on) { clearInterval(this.pen); this.drawing = null; return; }
     if (this.drawing === key) return;

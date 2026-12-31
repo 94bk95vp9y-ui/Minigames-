@@ -55,11 +55,8 @@ const base = {
   },
   result(s) {
     if (s.win === null) return null;
-    const w = s.win, feats = [[], []];
-    if (s.top[w] >= 4) feats[w].push('serie');
-    if (!s.nine && s.groups && left(s, s.groups[1 - w]) >= 5) feats[w].push('abgeraeumt');
-    if (!s.fouls[w]) feats[w].push('sauber');
-    return { winner: w, text: s.why, feats, best: s.top, rows: [['Versenkt', ...s.pots], ['Beste Serie', ...s.top], ['Fouls', ...s.fouls]] };
+    const w = s.win;
+    return { winner: w, text: s.why, best: s.top, rows: [['Versenkt', ...s.pots], ['Beste Serie', ...s.top], ['Fouls', ...s.fouls]] };
   },
   view: (s, p) => ({ ...s, turn: s.win === null ? s.turn : null, aims: s.win === null ? targets(s, s.turn) : [], points: s.nine ? s.pots : s.groups ? s.groups.map((g) => 7 - left(s, g)) : [0, 0] }),
 };

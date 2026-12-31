@@ -12,17 +12,16 @@ export function series(base, { def = 1, options, target = (o) => o.wins, gain = 
     s.deadline = 0;
     const g = gain(r, x.opt), need = target(x.opt);
     s.w = [s.w[0] + g[0], s.w[1] + g[1]];
-    s.feats = s.feats.map((f, p) => [...new Set([...f, ...(r.feats?.[p] || [])])]);
     s.best = [0, 1].map((p) => (r.best ? Math.max(r.best[p] || 0, s.best?.[p] || 0) : null));
     if (Math.max(...s.w) >= need || (need === 1 && r.winner < 0)) {
       const w = s.w[0] === s.w[1] ? -1 : s.w[0] > s.w[1] ? 0 : 1;
-      s.end = { ...r, winner: w, feats: s.feats, best: r.best && s.best, rows: need > 1 ? [[x.opt.wins ? 'Sätze' : 'Stand', ...s.w], ...(r.rows || [])] : r.rows };
+      s.end = { ...r, winner: w, best: r.best && s.best, rows: need > 1 ? [[x.opt.wins ? 'Sätze' : 'Stand', ...s.w], ...(r.rows || [])] : r.rows };
     } else { s.show = { winner: r.winner, text: r.text, gain: g }; s.ok = [false, false]; }
   }
   return {
     ...base,
     options: { ...(options || { wins: { ...WINS, def } }), ...base.options },
-    create(x) { const s = { w: [0, 0], n: 0, first: x.starter, show: null, ok: [false, false], end: null, feats: [[], []], best: null }; s.r = base.create(inner(s, x)); out(s); into(s); return s; },
+    create(x) { const s = { w: [0, 0], n: 0, first: x.starter, show: null, ok: [false, false], end: null, best: null }; s.r = base.create(inner(s, x)); out(s); into(s); return s; },
     action(s, p, a, x) {
       if (s.show) {
         if (a.t !== '_next' || s.ok[p]) return false;

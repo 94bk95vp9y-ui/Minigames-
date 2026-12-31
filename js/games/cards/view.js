@@ -48,6 +48,7 @@ export default function mount(root, api) {
         if (prev) {
           const who = e.p === me ? 'Du' : api.names[e.p];
           api.play(e.k === 'play' ? 'drop' : e.k === 'catch' ? 'bad' : e.k === 'call' ? 'good' : 'tap');
+          if (e.k === 'play') setTimeout(() => { api.play('land'); if (e.p === me) api.hit(top, { lv: e.v === '+4' ? 3 : ['+2', 'skip', 'wild'].includes(e.v) ? 2 : 1, text: e.stack ? `+${e.stack}!` : '' }); else if (['+2', '+4', 'skip'].includes(e.v)) api.shake(root, 2); }, 160);
           if (e.k === 'catch') api.toast(e.p === me ? `Erwischt! ${api.names[o]} zieht 2 Karten.` : `${who} hat dich erwischt! Du ziehst 2 Karten.`);
           if (e.k === 'call' && e.p !== me) api.toast(`${who}: Letzte Karte!`);
           if (e.k === 'play' && e.p !== me && ['+2', '+4', 'skip'].includes(e.v) && !e.swap) { api.toast(e.v === 'skip' ? 'Du musst aussetzen!' : e.stack ? `Kontere mit einer Plus-Karte oder zieh ${e.stack}!` : `Du ziehst ${e.v[1]} Karten!`); api.buzz(50); }

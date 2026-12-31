@@ -1,21 +1,27 @@
-// Begriffe zum Zeichnen. EASY sind Dinge, HARD Berufe, Szenen und Abstraktes.
-const EASY = `
-Ampel Ananas Angel Anker Apfel Astronaut Auto Badewanne Bagger Ballon Banane Baum Bett Biene Blitz Blume Boot Brezel Brief Brille Brokkoli Brot Brunnen Buch Burg Burger
-Dachboden Delfin Dino Dose Drache Dusche Eichhörnchen Eimer Einhorn Eis Elefant Ente Erdbeere Eule Fahrrad Fallschirm Feder Fernseher Feuerwehr Fisch Flamingo Flasche Fledermaus Flugzeug Frosch Fußball
-Gabel Geist Gespenst Gewitter Giraffe Gitarre Glühbirne Haifisch Hammer Hamster Handschuh Handy Hase Haus Herz Hexe Hochzeit Hubschrauber Hund Hut Igel Insel
-Kaktus Kamel Kamera Kamin Känguru Karotte Käse Katze Kerze Kette Kino Kirche Kissen Klavier Koch Koffer Kompass Kopfhörer Krake Krokodil Krone Kuchen Kuh Kühlschrank Kuss
-Lagerfeuer Lampe Leiter Leuchtturm Löwe Lupe Mais Maus Meerjungfrau Melone Mikrofon Mond Motorrad Mücke Mumie Mütze
-Nase Nest Nudeln Ofen Ohr Olive Palme Papagei Pfannkuchen Pferd Picknick Pilz Pinguin Pinsel Pirat Pizza Pommes Popcorn Prinzessin Puzzle Pyramide
-Qualle Rakete Rasenmäher Regenbogen Regenschirm Ring Ritter Roboter Rose Rucksack Rutsche Sandburg Sandwich Schaf Schaukel Schere Schildkröte Schlange Schlitten Schloss Schlüssel Schmetterling Schnecke Schneemann Schokolade Schuh Schwan Schwein Seife Socke Sofa Sonne Sonnenbrille Sonnenblume Spaghetti Spiegel Spinne Stern Stiefel Strand Surfer
-Tannenbaum Tasse Taucher Teddybär Telefon Tiger Tintenfisch Toast Toilette Tomate Treppe Trommel Uhr Vampir Vogelscheuche Vulkan Waage Wal Wasserfall Wecker Windmühle Wolke Wurm Zahnbürste Zauberer Zebra Zelt Zirkus Zug Zwiebel
-`.trim().split(/\s+/);
-const HARD = `
-Achterbahn Albtraum Angler Applaus Aquarium Arztpraxis Aufzug Ausrede Autobahn Autogramm Bauchtanz Bergsteiger Bibliothek Boxkampf Bürgermeister Camping Computervirus Detektiv Diät Diskothek Eifersucht Einbrecher Eishockey Erdbeben
-Erfindung Fallschirmspringer Fasching Feierabend Feuerwehrmann Fieber Flaschenpost Flitterwochen Freiheitsstatue Friseur Frühling Führerschein Geburtstag Geheimnis Geldautomat Gemüsesuppe Geschwindigkeit Gewichtheber Gipsbein Glatze Glücksrad Golfplatz
-Halloween Hängematte Heimweh Heiratsantrag Heißluftballon Hochhaus Höhlenmensch Hypnose Jahreszeiten Jongleur Karaoke Karussell Katzenklo Kettenreaktion Kindergarten Klassenfahrt Klempner Kofferraum Kompliment Kopfschmerzen Kreuzfahrt Kuckucksuhr
-Labyrinth Langeweile Lawine Liebesbrief Limousine Lottogewinn Luftmatratze Magnet Marathon Maulwurfshügel Mitternacht Mondlandung Morgenmuffel Museum Muskelkater Nachbar Nachtwächter Nilpferd Notausgang Obdach Olympiade Orchester Ohrwurm
-Parkplatz Pechvogel Perücke Pfütze Piratenschiff Polizist Postbote Quarantäne Rasur Regenwald Reiseführer Rennwagen Rolltreppe Rückenschmerzen Schatzkarte Schattenspiel Schiedsrichter Schlafwandler Schluckauf Schneeballschlacht Schwerkraft Seekrank Seiltänzer Selfie Skateboard Sonnenbrand Sonnenuntergang Spiegelei Sprungbrett Stau Steuerrad Strandkorb Stromausfall Superheld
-Tätowierung Taschendieb Tauziehen Tischtennis Trampolin Traumfänger Türsteher Überraschung Umarmung Unterwasser Urlaub Vegetarier Verfolgungsjagd Verkehrsinsel Versteckspiel Vollmond Wahrsagerin Wanderung Warteschlange Waschmaschine Wasserrutsche Weihnachtsmarkt Weltraum Werwolf Wettervorhersage Wikinger Wolkenkratzer Wüste Yoga Zahnarzt Zeitreise Zirkuszelt Zombie Zwillinge
-`.trim().split(/\s+/);
-export const DRAW_WORDS = [...EASY, ...HARD];
-export const EASY_COUNT = EASY.length;
+// Begriffe zum Zeichnen in drei Stufen, durch Kommas getrennt. Je kniffliger, desto mehr Punkte.
+// Gute Wörter lassen sich zeichnen, verraten sich aber nicht nach dem ersten Strich.
+const list = (t) => t.trim().split(/\s*,\s*/);
+const EASY = list(`
+Achterbahn, Ampel, Ananas, Anker, Astronaut, Auto, Bagger, Baum, Biene, Blume, Boot, Brezel, Brille, Burg, Delfin, Dino, Drache, Eichhörnchen, Einhorn, Eis, Fallschirm, Feuerwehr, Fisch, Flamingo, Fledermaus, Frosch,
+Gespenst, Giraffe, Gitarre, Glühbirne, Haifisch, Haus, Herz, Hexe, Hubschrauber, Igel, Kaktus, Känguru, Kerze, Klavier, Krake, Krokodil, Krone, Lagerfeuer, Leiter, Leuchtturm, Meerjungfrau, Mikrofon, Mond, Mumie, Papagei, Pilz, Pinguin, Pirat, Pizza, Popcorn, Pyramide,
+Qualle, Rakete, Regenbogen, Regenschirm, Ritter, Roboter, Rutsche, Sandburg, Schaukel, Schildkröte, Schlange, Schmetterling, Schnecke, Schneemann, Sonne, Spinne, Stern, Tannenbaum, Teddybär, Toilette, Vampir, Vulkan, Windmühle, Zahnbürste, Zauberer, Zelt, Zwiebel
+`);
+const MID = list(`
+Akkordeon, Alarmanlage, Alpaka, Ameisenhaufen, Angelschnur, Armdrücken, Aschenputtel, Aufzug, Augenbraue, Autowaschanlage, Backenzahn, Badeente, Ballerina, Bananenschale, Bauchnabel, Bauchredner, Baumhaus, Bergsteiger, Blitzableiter, Blumenstrauß, Bohrmaschine, Bowling, Brieftaube, Briefmarke, Brustbeutel,
+Bügeleisen, Bumerang, Chamäleon, Detektiv, Diskokugel, Dominosteine, Doppelgänger, Dosenöffner, Dudelsack, Einbahnstraße, Einbrecher, Einkaufswagen, Eisbergspitze, Eisscholle, Fahrschule, Falltür, Faultier, Fernbedienung, Feuerlöscher, Feuerspucker, Fischstäbchen, Flaschenpost, Fließband, Flohmarkt, Fußabdruck,
+Gartenzwerg, Gewichtheber, Gipsbein, Glatze, Glückskeks, Golfplatz, Grillparty, Gummistiefel, Hamsterrad, Handschellen, Handstand, Hängebrücke, Hängematte, Heißluftballon, Henkersmahlzeit, Höhlenmensch, Hufeisen, Hula-Hoop, Iglu, Jetski, Jongleur, Kaffeemaschine, Karaoke, Kartenhaus, Karussell, Kassenbon, Katapult, Katzenklo, Kaugummiautomat, Kettensäge, Klappstuhl, Klobürste,
+Knoblauch, Knochenbruch, Kokosnuss, Konfettikanone, Kontaktlinse, Kopfhörer, Kronleuchter, Kuckucksuhr, Kuhglocke, Labyrinth, Laubbläser, Lawine, Lichtschalter, Liebesbrief, Limousine, Lippenstift, Litfaßsäule, Luftgitarre, Luftmatratze, Marionette, Maulwurf, Mausefalle, Minigolf, Mistgabel, Mückenstich, Mülltrennung, Nasenbluten, Ninja, Notausgang, Nussknacker,
+Ohrwurm, Osterhase, Panzerknacker, Parkuhr, Periskop, Pfütze, Picknick, Piñata, Planking, Platzregen, Pogostick, Presslufthammer, Purzelbaum, Rasensprenger, Regentonne, Rentier, Riesenrad, Rollator, Rollkoffer, Rolltreppe, Rückspiegel, Rührei, Sackhüpfen, Sanduhr, Saugnapf, Schatzkarte, Schaufensterpuppe, Schiffbruch, Schlafwandler, Schlagloch, Schleudersitz, Schluckauf, Schnabeltier, Schneekugel,
+Schnurrbart, Schraubenzieher, Schubkarre, Schwarzfahrer, Seifenblase, Seiltänzer, Selfie, Skateboard, Sombrero, Sonnenbrand, Sonnenfinsternis, Spiegelei, Spinnennetz, Stau, Staubsauger, Steckdose, Steinschleuder, Stinktier, Strandkorb, Strohhalm, Superheld, Surfbrett, Tandem, Tätowierung, Tauziehen, Thermometer, Tischkicker, Toaster, Tornado, Totempfahl, Trampolin, Trojanisches Pferd, U-Boot, Überwachungskamera, Unterhose, Venusfliegenfalle, Verkehrskontrolle, Vogelscheuche, Voodoo-Puppe, Wachturm, Wahrsagerin, Walkie-Talkie, Wäscheleine, Wasserbett, Wasserpistole, Weihnachtsmarkt, Werwolf, Wikinger, Wippe, Wolkenkratzer, Wunderlampe, Yoga, Zahnarzt, Zahnlücke, Zaubertrank, Zebrastreifen, Zeitungsjunge, Zielscheibe, Zitronenpresse, Zuckerwatte
+`);
+const HARD = list(`
+Abenteuer, Aberglaube, Albtraum, Allergie, Altersheim, Antarktis, Applaus, Atlantis, Aufschieben, Augenringe, Außerirdischer, Ausrede, Babysitter, Bandscheibe, Bauchgefühl, Berg und Tal, Bermudadreieck, Blamage, Blind Date, Blinder Passagier, Bodyguard, Brainstorming, Bungeejumping, Butterfinger, Cliffhanger, Computervirus, Dachschaden, Datenklau, Déjà-vu, Dornröschen, Drahtesel, Echo, Eifersucht, Eile mit Weile,
+Eisbrecher, Elefant im Porzellanladen, Eselsbrücke, Evolution, Fata Morgana, Faulpelz, Feierabend, Fernbeziehung, Fernweh, Fingerspitzengefühl, Flitterwochen, Flohzirkus, Frühjahrsputz, Führerschein, Galgenhumor, Gänsehaut, Geheimagent, Geisterfahrer, Geistesblitz, Geizhals, Gewissensbisse, Gipfeltreffen, Glückspilz, Gruppenzwang, Hals- und Beinbruch, Heimweh, Heiratsantrag, Heißhunger, Herzklopfen,
+Hexenschuss, Hitzewelle, Hypnose, Identität, Influencer, Jetlag, Jugendsünde, Kamikaze, Kater, Katzensprung, Katzenwäsche, Kettenreaktion, Klassenclown, Klimawandel, Kompromiss, Kopfkino, Kopfsalat, Krokodilstränen, Kulturschock, Kurzschluss, Lampenfieber, Langeweile, Langschläfer, Leichenschmaus, Leseratte, Liebeskummer, Lügendetektor, Luftschloss, Mauerblümchen, Midlife-Crisis, Mittagspause, Mogelpackung, Mondlandung, Montagmorgen, Mundgeruch, Murmeltiertag, Muskelkater,
+Nachtschicht, Nervenkitzel, Nervensäge, Nesthocker, Notlüge, Ohrfeige, Papierkram, Partnerlook, Pechvogel, Pessimist, Platzangst, Poker Face, Pubertät, Quarantäne, Rabenmutter, Rampensau, Rausschmeißer, Rosarote Brille, Rückenwind, Sackgasse, Schadenfreude, Schildbürger, Schlafmangel, Schlaraffenland, Schmetterlinge im Bauch, Schnäppchen, Schnapsidee, Schneeballeffekt, Schwarzarbeit, Schwarzes Loch, Schwerelosigkeit, Schwiegermutter, Seekrankheit, Selbstgespräch, Seitensprung, Showdown, Sommerloch, Sonntagsfahrer, Spaßbremse, Spieleabend, Stille Post,
+Storno, Streithahn, Stromausfall, Stubenhocker, Sturkopf, Sündenbock, Tagträumer, Tarnkappe, Tapetenwechsel, Taschengeld, Teamwork, Teufelskreis, Tollpatsch, Tomaten auf den Augen, Totalschaden, Trittbrettfahrer, Umweltschutz, Unsichtbar, Unterwelt, Urknall, Verfolgungswahn, Vergesslichkeit, Vollmond, Vorstellungsgespräch, Wadenkrampf, Warteschlange, Wasserratte, Weltreise, Wetterfrosch, Wettrüsten, Winterschlaf, Wolke sieben, Wunschdenken, Zeitlupe, Zeitreise, Zeugenaussage, Zivilcourage, Zombie-Apokalypse, Zugzwang, Zukunft, Zwickmühle
+`);
+export const TIERS = [EASY, MID, HARD];
+export const DRAW_WORDS = TIERS.flat();
+export const START = [0, EASY.length, EASY.length + MID.length];
+export const tierOf = (k) => (k < START[1] ? 0 : k < START[2] ? 1 : 2);

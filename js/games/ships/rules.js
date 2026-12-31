@@ -65,10 +65,8 @@ const base = {
   result(s) {
     const l = [0, 1].find((p) => lost(s, p));
     if (l === undefined) return null;
-    const w = 1 - l, q = [0, 1].map((p) => pct(s.hits[p], s.fired[p])), gone = [0, 1].map((p) => s.ships[p].filter((k) => sunk(k, s.shots[p])).length), feats = [[], []];
-    if (q[w] >= 50) feats[w].push('scharf');
-    if (gone[w] <= 1) feats[w].push('unversehrt');
-    return { winner: w, text: 'Flotte versenkt', feats, best: q, rows: [['Trefferquote', `${q[0]} %`, `${q[1]} %`], ['Schüsse', ...s.fired], ['Schiffe übrig', 5 - gone[0], 5 - gone[1]]] };
+    const w = 1 - l, q = [0, 1].map((p) => pct(s.hits[p], s.fired[p])), gone = [0, 1].map((p) => s.ships[p].filter((k) => sunk(k, s.shots[p])).length);
+    return { winner: w, text: 'Flotte versenkt', best: q, rows: [['Trefferquote', `${q[0]} %`, `${q[1]} %`], ['Schüsse', ...s.fired], ['Schiffe übrig', 5 - gone[0], 5 - gone[1]]] };
   },
   view(s, p) {
     const o = 1 - p, over = lost(s, 0) || lost(s, 1), play = s.ships[0] && s.ships[1];

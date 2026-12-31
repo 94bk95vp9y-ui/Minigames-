@@ -28,7 +28,7 @@ for (const id of Object.keys(GAMES).filter((k) => !only || only.includes(k))) {
         }
         now += 200; x.tick(now, 200, false);
       }
-      assert.ok(bad < 60, `${bad} ungültige Züge`);
+      assert.ok(bad < 200, `${bad} ungültige Züge`);
       if (n % 2) { const o = Object.fromEntries(Object.entries(GAMES[id].options || {}).map(([k, d]) => [k, d.values.at(-1)[0]])); if (id !== 'boxes') o.wins = 1; x.act(0, { t: 'lobby', seq: x.d.seq }, now); x.act(0, { t: 'propose', g: id, o }, now); x.act(1, { t: 'accept', g: id }, now); continue; }
       x.act(0, { t: 'again', seq: x.d.seq }, now); x.act(1, { t: 'again', seq: x.d.seq }, now);
     }

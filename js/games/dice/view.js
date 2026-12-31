@@ -25,7 +25,8 @@ export default function mount(root, api) {
   return {
     update(n, prev) {
       v = n; if (!my()) sel = null;
-      if (prev && n.n !== prev.n) { api.play('drop'); setTimeout(() => api.play('click'), 120); setTimeout(() => api.play('click'), 230); api.buzz(20); dice.forEach((d, i) => { if (!n.keep[i]) { d.style.setProperty('--t', `${Math.random() * 60 - 30}px`); d.classList.remove('spin'); void d.offsetWidth; d.classList.add('spin'); } }); if (n.d.every((x) => x === n.d[0]) && five !== n.n) { five = n.n; setTimeout(() => { api.toast('FÜNFLING!', 1800); api.play('win'); }, 500); } }
+      if (prev && n.n !== prev.n) { api.play('drop'); setTimeout(() => api.play('click'), 120); setTimeout(() => api.play('click'), 230); api.buzz(20); dice.forEach((d, i) => { if (!n.keep[i]) { d.style.setProperty('--t', `${Math.random() * 60 - 30}px`); d.classList.remove('spin'); void d.offsetWidth; d.classList.add('spin'); } }); if (n.d.every((x) => x === n.d[0]) && five !== n.n) { five = n.n; setTimeout(() => api.hit(dice[2], { p: n.turn, mine: my(), lv: 4, text: 'FÜNFLING!' }), 500); } }
+      if (prev && n.last && n.last.p === me && JSON.stringify(n.last) !== JSON.stringify(prev.last) && n.last.v) api.hit(rows[n.last.f].a, { lv: n.last.v >= 40 ? 3 : n.last.v >= 25 ? 2 : 1, text: n.last.v >= 25 ? FIELDS[n.last.f] : '' });
       if (prev && n.last && JSON.stringify(n.last) !== JSON.stringify(prev.last) && n.last.p === o) api.toast(`${api.names[o]}: ${FIELDS[n.last.f]}, ${n.last.v} Punkte`, 1700);
       paint();
       if (n.turn === me) return n.rolls === 3 ? 'Du bist dran: würfeln!' : n.rolls ? 'Tippe Würfel an, die du behältst' : extra() ? 'Feld wählen oder Chip einsetzen' : 'Wähle ein Feld';

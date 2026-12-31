@@ -33,9 +33,8 @@ const base = {
   timeout(s) { s.clock[s.turn] = 0; s.end = { w: 1 - s.turn, text: 'Zeit abgelaufen' }; },
   result(s) {
     if (!s.end) return null;
-    const w = s.end.w, mate = s.end.text === 'Schachmatt', feats = [[], []];
-    if (mate) { feats[w].push('matt'); if (s.n <= 40) feats[w].push('blitzmatt'); if (s.lost[w]) feats[w].push('damenlos'); }
-    return { winner: w, text: s.end.text, feats, rows: [['Geschlagen', s.taken[0].length, s.taken[1].length], ['Züge', Math.ceil(s.n / 2), Math.floor(s.n / 2)].map((v, i) => (i && s.white === 1 ? [0, Math.floor(s.n / 2), Math.ceil(s.n / 2)][i] : v))] };
+    const w = s.end.w;
+    return { winner: w, text: s.end.text, rows: [['Geschlagen', s.taken[0].length, s.taken[1].length], ['Züge', Math.ceil(s.n / 2), Math.floor(s.n / 2)].map((v, i) => (i && s.white === 1 ? [0, Math.floor(s.n / 2), Math.ceil(s.n / 2)][i] : v))] };
   },
   view: (s) => ({ pos: s.pos, white: s.white, last: s.last, n: s.n, taken: s.taken, offer: s.offer, time: s.time, clock: s.clock, check: inCheck(s.pos), end: s.end, turn: s.end ? null : s.turn }),
 };

@@ -30,6 +30,6 @@ export default {
     } else return false;
   },
   timeout: show,
-  result: (s) => (s.over ? { ...byPoints(s.pts, `${s.list.length} Aufgaben gespielt`), best: s.amp ? s.amp.map((v) => v) : null, feats: [0, 1].map((p) => [s.top[p] >= 4 && 'lauf', s.amp?.[p] && s.amp[p] < 250 && 'blitz', s.clock?.[p] !== null && s.clock?.[p] < 60 && 'uhr'].filter(Boolean)), rows: [['Punkte', ...s.pts], ['Längste Serie', ...s.top], ...(s.amp ? [['Ampel', ...s.amp.map((v) => (v === null ? 'zu früh' : `${v} ms`))]] : [])] } : null),
+  result: (s) => (s.over ? { ...byPoints(s.pts, `${s.list.length} Aufgaben gespielt`), best: s.amp ? s.amp.map((v) => v) : null, rows: [['Punkte', ...s.pts], ['Längste Serie', ...s.top], ...(s.amp ? [['Ampel', ...s.amp.map((v) => (v === null ? 'zu früh' : `${v} ms`))]] : [])] } : null),
   view: (s, p) => ({ i: s.i, total: s.list.length, k: s.list[s.i].k, seed: s.list[s.i].seed, phase: s.phase, ok: s.ok, points: s.pts, won: s.won, done: s.res.map(Boolean), mine: s.res[p], theirs: s.phase === 'show' ? s.res[1 - p] : null, final: s.i === s.list.length - 1 }),
 };

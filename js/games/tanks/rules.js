@@ -82,8 +82,8 @@ const base = {
   },
   result(s) {
     if (s.hp[0] && s.hp[1]) return null;
-    const w = s.hp[0] ? 0 : s.hp[1] ? 1 : -1, feats = [0, 1].map((p) => [s.max[p] >= 50 && 'volltreffer', s.shots[p] >= 3 && pct(s.hits[p], s.shots[p]) >= 70 && 'scharf', w === p && s.hp[p] <= 15 && 'knapp'].filter(Boolean));
-    return { winner: w, text: w < 0 ? 'Beide Panzer zerstört' : 'Panzer zerstört', feats, best: s.max, rows: [['Leben übrig', ...s.hp], ['Trefferquote', `${pct(s.hits[0], s.shots[0])} %`, `${pct(s.hits[1], s.shots[1])} %`], ['Bester Schuss', ...s.max]] };
+    const w = s.hp[0] ? 0 : s.hp[1] ? 1 : -1;
+    return { winner: w, text: w < 0 ? 'Beide Panzer zerstört' : 'Panzer zerstört', best: s.max, rows: [['Leben übrig', ...s.hp], ['Trefferquote', `${pct(s.hits[0], s.shots[0])} %`, `${pct(s.hits[1], s.shots[1])} %`], ['Bester Schuss', ...s.max]] };
   },
   view: (s, p) => ({ ...s, arms: s.arms[p], points: s.hp, turn: s.hp[0] && s.hp[1] ? s.turn : null }),
 };

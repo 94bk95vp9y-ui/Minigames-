@@ -38,7 +38,7 @@ export default {
     } else return false;
   },
   timeout: reveal,
-  result: (s) => (s.over ? { ...byPoints(s.pts, `${s.words.length} Wörter gespielt`), best: s.pts, feats: [0, 1].map((p) => [s.least[p] <= 2 && 'zwei', s.solved[p] === s.words.length && 'alle'].filter(Boolean)), rows: [['Punkte', ...s.pts], ['Gelöst', ...s.solved], ['Ø Versuche', ...[0, 1].map((p) => (s.solved[p] ? (s.tries[p] / s.solved[p]).toFixed(1).replace('.', ',') : '–'))]] } : null),
+  result: (s) => (s.over ? { ...byPoints(s.pts, `${s.words.length} Wörter gespielt`), best: s.pts, rows: [['Punkte', ...s.pts], ['Gelöst', ...s.solved], ['Ø Versuche', ...[0, 1].map((p) => (s.solved[p] ? (s.tries[p] / s.solved[p]).toFixed(1).replace('.', ',') : '–'))]] } : null),
   view(s, p) {
     const word = s.words[s.round], show = s.phase === 'show';
     return {

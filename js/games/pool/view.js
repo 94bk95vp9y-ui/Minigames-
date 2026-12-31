@@ -60,7 +60,7 @@ export default function mount(root, api) {
     if (!v) return;
     if (sim) {
       const want = Math.min(simEnd, Math.floor((performance.now() - simT) / 1000 * 240)), before = sim.b.map((q) => q && [q.x, q.y]);
-      while (sim.steps < want) { sim.hits = 0; sim.bank = 0; const n = sim.potted.length, go = step(sim); if (sim.hits > 6 && performance.now() - (sim.noise || 0) > 35) { sim.noise = performance.now(); api.play('click'); } if (sim.potted.length > n) { api.play('pot'); api.buzz(25); const f = sim.fall.at(-1); falls.push({ i: f[0], k: f[1], t: performance.now() }); } if (!go) break; }
+      while (sim.steps < want) { sim.hits = 0; sim.bank = 0; const n = sim.potted.length, go = step(sim); if (sim.hits > 6 && performance.now() - (sim.noise || 0) > 35) { sim.noise = performance.now(); api.play('click'); } if (sim.potted.length > n) { api.play('pot'); api.buzz(25); const f = sim.fall.at(-1); falls.push({ i: f[0], k: f[1], t: performance.now() }); const w = v.last.p, i = f[0], ok = i && (v.nine || (i !== 8 && (!v.groups || v.groups[w] === +(i > 8)))); if (ok) { sim.good = (sim.good || 0) + 1; api.hit(s2.px(POCKETS[f[1]][0] + M, POCKETS[f[1]][1] + M), { p: w, mine: w === me, lv: v.nine && i === 9 ? 3 : sim.good > 1 ? 2 : 1, text: sim.good > 1 ? `${sim.good} auf einmal!` : '' }); } } if (!go) break; }
       sim.b.forEach((q, i) => { if (q && before[i]) rot[i] = (rot[i] || 0) + (q.x - before[i][0] + q.y - before[i][1]) / R * 0.5; });
       if (want >= simEnd) { sim = null; tools(); trayPaint(); }
     }

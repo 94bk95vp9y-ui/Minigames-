@@ -19,7 +19,23 @@ export function nextButton(api, ok, act, label = 'Weiter') {
   const mine = ok[api.me];
   return h('div.nextrow',
     h('button.btn.main', { disabled: mine, onclick: () => api.act(act) }, mine ? `Warte auf ${api.names[1 - api.me]} …` : label),
-    !mine && ok[1 - api.me] && h('p.hint', `${api.names[1 - api.me]} ist bereit`));
+    h('p.hint', !mine && ok[1 - api.me] ? `${api.names[1 - api.me]} ist bereit` : '\u00a0'));
+}
+// Eigene Tastatur für Textfelder: Sie steht fest auf der Seite, darum verschiebt sich beim Tippen nichts.
+// Die Felder bekommen inputMode "none", damit die Tastatur des Handys zu bleibt. Echte Tastaturen gehen weiter.
+export function softKeys({ done, label = 'Weiter' }) {
+  let cur = null, rep = 0;
+  const put = (k) => {
+    if (!cur || cur.disabled) return;
+    const v = cur.value, on = document.activeElement === cur, a = on ? cur.selectionStart : v.length, b = on ? cur.selectionEnd : v.length;
+    if (k === '⌫') { if (!b) return; cur.setRangeText('', a === b ? a - 1 : a, b, 'end'); } else { const c = !a || /[\s-]/.test(v[a - 1]) ? k : k.toLowerCase(); if (v.length - (b - a) + c.length > cur.maxLength) return; cur.setRangeText(c, a, b, 'end'); }
+    play('tap'); cur.dispatchEvent(new Event('input', { bubbles: true })); cur.scrollLeft = 1e4;
+  };
+  const stop = () => clearInterval(rep);
+  const key = (k, cls, text, go = () => put(k)) => h('button', { class: cls, tabIndex: -1, 'aria-label': text || k, onpointerdown: (e) => { e.preventDefault(); stop(); go(); if (k === '⌫') { let n = 0; rep = setInterval(() => { if (++n > 5) put(k); }, 75); } }, onpointerup: stop, onpointercancel: stop, onpointerleave: stop, onmousedown: (e) => e.preventDefault() }, k === ' ' ? text : k);
+  const ok = key(label, 'enter ok', label, () => done?.(cur)), el = h('div.keys.soft', { role: 'group', 'aria-label': 'Tastatur' }, ['QWERTZUIOPÜ', 'ASDFGHJKLÖÄ'].map((r) => h('div', [...r].map((k) => key(k)))), h('div', key('ß'), [...'YXCVBNM'].map((k) => key(k)), key('⌫', 'wide', 'Löschen')), h('div', key('-'), key(' ', 'space', 'Leertaste'), key('’'), ok));
+  const use = (i) => { if (cur !== i) { cur?.classList.remove('act'); cur = i; i?.classList.add('act'); } };
+  return { el, use, get cur() { return cur; }, focus(i) { use(i); i.focus({ preventScroll: true }); }, field: (i) => { i.inputMode = 'none'; i.addEventListener('focus', () => use(i)); return i; }, stop };
 }
 export const tag = (api, p) => h('span.tag', { class: pc(p) }, p === api.me ? 'Du' : api.names[p]);
 export { h, fill, pc };
@@ -33,6 +49,6 @@ export function stage2d(w, ht, draw) {
   const ro = new ResizeObserver(() => { size(); paint(); }); ro.observe(el);
   const loop = () => { if (dead) return; paint(); id = requestAnimationFrame(loop); };
   el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-  return { el, g, paint, loop, stop() { dead = true; cancelAnimationFrame(id); ro.disconnect(); }, at(e) { const b = el.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * w, (e.clientY - b.top) / b.height * ht]; } };
+  return { el, g, paint, loop, stop() { dead = true; cancelAnimationFrame(id); ro.disconnect(); }, px(x, y) { const b = el.getBoundingClientRect(); return [b.left + x / w * b.width, b.top + y / ht * b.height]; }, at(e) { const b = el.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * w, (e.clientY - b.top) / b.height * ht]; } };
 }
 export const COL = ['#ff7b67', '#35cdbd'];

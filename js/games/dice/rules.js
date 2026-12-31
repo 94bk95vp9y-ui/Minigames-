@@ -38,7 +38,7 @@ export default {
   result(s) {
     if (!over(s)) return null;
     const q = sums(s), u = s.cards.map(upper);
-    return { ...byPoints(q, 'Alle Felder sind voll'), best: q, feats: [0, 1].map((p) => [s.fives[p] && 'fuenfling', u[p] >= 63 && 'bonus', q[p] >= 250 && 'zweifuffzig'].filter(Boolean)), rows: [['Punkte', ...q], ['Oberer Teil', ...u], ['Fünflinge', ...s.fives]] };
+    return { ...byPoints(q, 'Alle Felder sind voll'), best: q, rows: [['Punkte', ...q], ['Oberer Teil', ...u], ['Fünflinge', ...s.fives]] };
   },
   view: (s) => ({ ...s, points: sums(s), turn: over(s) ? null : s.turn }),
 };

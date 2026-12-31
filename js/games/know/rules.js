@@ -40,7 +40,7 @@ export default {
   result(s) {
     if (!s.over) return null;
     const pct = Math.round(((s.pts[0] + s.pts[1]) / (2 * s.can)) * 100);
-    return { ...byPoints(s.pts, `Ihr kennt euch zu ${pct} %`), best: [pct, pct], feats: [0, 1].map((p) => [pct >= 60 && 'seelen', s.top >= 4 && 'gedanken', s.pts[p] === 2 * s.can && 'hellsehen'].filter(Boolean)), rows: [['Punkte', ...s.pts], ['Einschätzung', ...s.pts.map((v) => `${Math.round(v / s.can * 100)} %`)]] };
+    return { ...byPoints(s.pts, `Ihr kennt euch zu ${pct} %`), best: [pct, pct], rows: [['Punkte', ...s.pts], ['Einschätzung', ...s.pts.map((v) => `${Math.round(v / s.can * 100)} %`)]] };
   },
   view(s, p) {
     const show = s.step === 'show';

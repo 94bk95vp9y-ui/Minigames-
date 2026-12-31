@@ -25,7 +25,7 @@ export default function mount(root, api) {
           lines = [one(v.myGuess, v.theirs, `Du hast ${them} richtig eingeschätzt!`, 'Du dachtest:', v.got[me]), one(v.theirGuess, v.mine, `${them} hat dich richtig eingeschätzt!`, `${them} dachte:`, v.got[o])];
         }
         fill(foot, h('div.verdict', lines), nextButton(api, v.ok, { t: 'next' }));
-        if (prev && prev.step !== 'show') api.play(v.got[me] ? 'good' : 'bad');
+        if (prev && prev.step !== 'show') { if (v.got[me]) api.hit(foot, { k: v.run, lv: v.got[me] > 1 && v.got[o] > 1 ? 3 : v.got[me] > 1 || k === 'u' ? 2 : 1, text: v.run > 1 ? `${v.run} in Folge!` : k === 'u' ? 'Einig!' : v.got[me] > 1 ? 'Richtig!' : 'Knapp!' }); else api.play('bad'); }
       } else fill(foot, h('p.hint', pick !== null ? `Warte auf ${them} …` : v.done[o] ? `${them} ist schon fertig` : ''));
       return show ? 'Auflösung' : guess ? `Jetzt ${them} einschätzen` : k === 'u' ? 'Wer von euch?' : 'Deine Antwort';
     },

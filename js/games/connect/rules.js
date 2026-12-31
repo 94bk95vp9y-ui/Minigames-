@@ -40,10 +40,8 @@ const base = {
   },
   result(s) {
     if (!s.win) return s.b.includes(-1) ? null : { winner: -1, text: 'Das Feld ist voll' };
-    const w = s.b[s.win[0]], d = Math.abs(s.win[1] - s.win[0]), feats = [[], []];
-    if (d % 7 !== 0 && d >= 6) feats[w].push('schraeg');
-    if (count(s.b, w) <= 5) feats[w].push('blitz');
-    return { winner: w, text: 'Vier in einer Reihe', feats, rows: [['Steine gelegt', count(s.b, 0), count(s.b, 1)]] };
+    const w = s.b[s.win[0]];
+    return { winner: w, text: 'Vier in einer Reihe', rows: [['Steine gelegt', count(s.b, 0), count(s.b, 1)]] };
   },
   view: (s) => ({ ...s, turn: s.win ? null : s.turn }),
 };

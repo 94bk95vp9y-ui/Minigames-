@@ -2,13 +2,15 @@
 
 Private Minispiele-Seite für zwei Personen, jede am eigenen Handy. Statische Webseite ohne eigenen Server, ohne Konten und ohne Schlüssel im Code.
 
-**18 Spiele:**
+**19 Spiele:**
 
 - Action: Billard, Minigolf, Panzer-Duell, Reaktions-Duell
 - Strategie: Schiffe versenken, Schach, Vier gewinnt, Reversi, Käsekästchen
-- Köpfchen und Glück: Zeichnen & Raten, Kennst du mich?, Quiz-Duell, Wortduell, Wortjagd, Stadt Land Fluss, Letzte Karte, Würfel-Duell, Memory
+- Köpfchen und Glück: Wortbombe, Zeichnen & Raten, Kennst du mich?, Quiz-Duell, Wortduell, Wortjagd, Stadt Land Fluss, Letzte Karte, Würfel-Duell, Memory
 
-Jedes Spiel hat eine eigene Seite mit Modi, Duell-Stand, Rang, Rekord und Abzeichen. Rang, Rekorde und Abzeichen liegen nur im Browser des jeweiligen Handys.
+Jedes Spiel hat eine eigene Seite mit Einstellungen, Duell-Stand und Rekord. Rekorde liegen nur im Browser des jeweiligen Handys.
+
+Über den Smiley-Knopf lassen sich Reaktionen und kurze Nachrichten schicken. Nachrichten poppen auf und werden nirgends gespeichert. In den Einstellungen lässt sich der Chat ausschalten.
 
 ## Online stellen
 
@@ -49,15 +51,15 @@ export default {
   action(s, p, a, x) {},                  // Zug von Spieler p (0/1) prüfen und ausführen; ungültig: return false
   timeout(s, x) {},                       // nur nötig, wenn s.deadline benutzt wird
   options: {},                            // Modi: { key: { label, values: [[wert, text], ...], def } }, gewählt in x.opt
-  result: (s) => null,                    // oder { winner: 0 | 1 | -1, text, rows?: [[name, a, b]], best?: [a, b], feats?: [[ids], [ids]] }
+  result: (s) => null,                    // oder { winner: 0 | 1 | -1, text, rows?: [[name, a, b]], best?: [a, b] }
   view: (s, p) => ({ ...s }),             // was Spieler p sehen darf; turn und points zeigt der Rahmen an
 };
 ```
 
 `export default series(spiel, {...})` aus `js/games/series.js` macht daraus ein Spiel mit Gewinnsätzen.
 
-2. `js/games/<id>/view.js` anlegen: `mount(root, api)` baut die Oberfläche und gibt `{ update(v, prev), destroy?(), fx?(d), wait?() }` zurück. `wait()` nennt die Millisekunden bis zum Ende der laufenden Animation. `api.act(a)` sendet einen Zug.
-3. In `js/games/index.js` Name, Symbol, Farben, Regeln, Abzeichen und `mount` eintragen, in `js/games/bots.js` einen Übungsgegner und in `tests/rules.test.js` einen Zufallsspieler ergänzen.
+2. `js/games/<id>/view.js` anlegen: `mount(root, api)` baut die Oberfläche und gibt `{ update(v, prev), destroy?(), fx?(d), wait?() }` zurück. `wait()` nennt die Millisekunden bis zum Ende der laufenden Animation. `api.act(a)` sendet einen Zug, `api.hit(ort, { lv, text })` feiert einen Erfolg (lv 1 klein bis 4 riesig). Texteingaben bekommen die Tastatur aus `softKeys()` in `js/ui/kit.js`, damit sich beim Tippen nichts verschiebt.
+3. In `js/games/index.js` Name, Farben, Regeln, Rekord und `mount` eintragen, in `js/games/bots.js` einen Übungsgegner und in `tests/rules.test.js` einen Zufallsspieler ergänzen.
 
 Lobby, Punkte, Revanche und Wiederverbinden funktionieren dann von selbst.
 

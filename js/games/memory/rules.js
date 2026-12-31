@@ -29,7 +29,7 @@ const base = {
   result(s) {
     if (s.own.includes(-1)) return null;
     const q = pts(s);
-    return { ...byPoints(q, 'Alle Paare gefunden'), best: s.top, feats: [0, 1].map((p) => [s.top[p] >= 4 && 'serie', s.tries[p] && q[p] / s.tries[p] >= 0.5 && q[p] >= 6 && 'elefant'].filter(Boolean)), rows: [['Paare', ...q], ['Längste Serie', ...s.top], ['Versuche', ...s.tries]] };
+    return { ...byPoints(q, 'Alle Paare gefunden'), best: s.top, rows: [['Paare', ...q], ['Längste Serie', ...s.top], ['Versuche', ...s.tries]] };
   },
   view: (s) => ({ cards: s.deck.map((f, i) => (s.own[i] !== -1 || s.open.includes(i) ? f : -1)), own: s.own, open: s.open, run: s.run, swap: s.swap, miss: s.miss, wirbel: s.wirbel, turn: s.own.includes(-1) ? s.turn : null, busy: s.open.length > 1, points: pts(s) }),
 };

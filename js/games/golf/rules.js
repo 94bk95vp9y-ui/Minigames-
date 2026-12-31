@@ -68,7 +68,7 @@ export default {
   result(s) {
     if (!s.over) return null;
     const [a, b] = s.sum, par = s.list.reduce((n, i) => n + COURSES[i].par, 0);
-    return { winner: a === b ? -1 : a < b ? 0 : 1, text: `${s.list.length} Bahnen, Par ${par}`, best: s.under, feats: [0, 1].map((p) => [s.aces[p] && 'ass', s.sum[p] <= par && 'par', s.under[p] >= 3 && 'birdie'].filter(Boolean)), rows: [['Schläge', a, b], ['Unter Par', ...s.under], ['Asse', ...s.aces]] };
+    return { winner: a === b ? -1 : a < b ? 0 : 1, text: `${s.list.length} Bahnen, Par ${par}`, best: s.under, rows: [['Schläge', a, b], ['Unter Par', ...s.under], ['Asse', ...s.aces]] };
   },
   view: (s) => ({ i: s.i, total: s.list.length, c: s.list[s.i], phase: s.phase, ball: s.ball, hits: s.hits, done: s.done, last: s.last, ok: s.ok, card: s.card, points: s.phase === 'show' ? s.sum : s.sum.map((v, p) => v + s.hits[p]) }),
 };

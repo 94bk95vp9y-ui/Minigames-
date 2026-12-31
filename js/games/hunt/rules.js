@@ -49,7 +49,7 @@ export default {
     } else return false;
   },
   timeout: over,
-  result: (s) => (s.over ? { ...byPoints(s.pts, s.rounds === 1 ? 'Eine Runde gespielt' : `${s.rounds} Runden gespielt`), best: s.pts, feats: [0, 1].map((p) => [s.long[p].length >= 7 && 'lang', s.most[p] >= 20 && 'sammler', s.pts[p] >= 100 && 'hundert'].filter(Boolean)), rows: [['Punkte', ...s.pts], ['Wörter', ...s.num], ['Längstes', s.long[0] || '–', s.long[1] || '–']] } : null),
+  result: (s) => (s.over ? { ...byPoints(s.pts, s.rounds === 1 ? 'Eine Runde gespielt' : `${s.rounds} Runden gespielt`), best: s.pts, rows: [['Punkte', ...s.pts], ['Wörter', ...s.num], ['Längstes', s.long[0] || '–', s.long[1] || '–']] } : null),
   view(s, p) {
     const show = s.phase === 'show', o = 1 - p;
     return { i: s.i, total: s.rounds, size: s.size, g: s.g, phase: s.phase, points: s.pts, ok: s.ok, mine: s.words[p], num: s.words.map((w) => w.length), total2: s.all.length, theirs: show ? s.words[o] : null, gain: s.gain, missed: show ? s.all.filter((w) => !s.words[0].includes(w) && !s.words[1].includes(w)).slice(0, 8) : null };

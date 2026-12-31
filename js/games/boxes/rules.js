@@ -27,8 +27,8 @@ const base = {
   },
   result(s) {
     if (s.box.includes(-1)) return null;
-    const q = pts(s), feats = [0, 1].map((p) => [s.top[p] >= 8 && 'kette', q[p] >= 2 * q[1 - p] && 'doppelt'].filter(Boolean));
-    return { ...byPoints(q, 'Alle Kästchen sind vergeben'), feats, best: s.top, rows: [['Punkte', ...q], ['Kästchen', count(s.box, 0), count(s.box, 1)], ['Längste Kette', ...s.top]] };
+    const q = pts(s);
+    return { ...byPoints(q, 'Alle Kästchen sind vergeben'), best: s.top, rows: [['Punkte', ...q], ['Kästchen', count(s.box, 0), count(s.box, 1)], ['Längste Kette', ...s.top]] };
   },
   view: (s) => ({ ...s, points: pts(s), turn: s.box.includes(-1) ? s.turn : null }),
 };

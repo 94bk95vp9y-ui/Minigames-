@@ -17,5 +17,6 @@ import tanks from './tanks/rules.js';
 import chess from './chess/rules.js';
 import hunt from './hunt/rules.js';
 import reversi from './reversi/rules.js';
+import bomb from './bomb/rules.js';
 
-export const GAMES = { connect, know, reaction, draw, ships, memory, word, boxes, dice, cards, quiz, slf, pool, golf, tanks, chess, hunt, reversi };
+export const GAMES = { connect, know, reaction, draw, ships, memory, word, boxes, dice, cards, quiz, slf, pool, golf, tanks, chess, hunt, reversi, bomb };

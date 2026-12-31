@@ -13,11 +13,11 @@ export default function mount(root, api) {
       n.b.forEach((p, i) => {
         const c = cells[i], d = c.querySelector('.disc');
         if (p >= 0 && !d) { const e = disc(p); if (fresh) e.classList.add('new'); c.append(e); } else if (d && !d.classList.contains(pc(p))) {
-          const k = Math.max(0, order.indexOf(i)); timers.push(setTimeout(() => { d.className = `disc ${pc(p)} turn`; if (k < 8) api.play('flip'); }, 90 + (dist(i, n.last?.i ?? i)) * 90));
+          const k = Math.max(0, order.indexOf(i)); timers.push(setTimeout(() => { d.className = `disc ${pc(p)} turn`; if (n.b[n.last.i] !== me) { if (k < 8) api.play('flip'); } else api.step(Math.min(k, 13)); }, 90 + (dist(i, n.last?.i ?? i)) * 90));
         }
         c.classList.toggle('can', n.turn === me && n.can.includes(i)); c.classList.toggle('last', n.last?.i === i);
       });
-      if (fresh) { api.play('drop'); api.buzz(12); }
+      if (fresh) { api.play('drop'); api.buzz(12); const f = n.last.f.length, corner = [0, 7, 56, 63].includes(n.last.i), p = n.b[n.last.i]; if (f > 5 || corner) timers.push(setTimeout(() => api.hit(cells[n.last.i], { p, mine: p === me, k: 9, lv: f > 9 ? 3 : 2, text: corner ? 'Ecke!' : `${f} gedreht!` }), 200 + 90 * Math.max(...n.last.f.map((x) => dist(x, n.last.i))))); }
       bar.firstChild.style.width = `${n.points[me] / (n.points[0] + n.points[1]) * 100}%`; bar.className = `tug ${me ? 'm1' : 'm0x'}`;
       if (fresh && n.pass >= 0 && n.turn !== null) api.toast(n.pass === me ? 'Du kannst nicht ziehen und setzt aus.' : `${api.names[n.pass]} kann nicht ziehen. Nochmal du!`);
     },

@@ -70,11 +70,8 @@ const base = {
   result(s) {
     const w = s.hands.findIndex((h) => !h.length);
     if (w < 0) return null;
-    const sum = s.hands[1 - w].reduce((n, k) => n + value(k), 0), feats = [[], []];
-    if (s.most[w] >= 12) feats[w].push('comeback');
-    if (sum >= 100) feats[w].push('jackpot');
-    for (const p of [0, 1]) if (s.caught[p]) feats[p].push('erwischt');
-    return { winner: w, text: `${sum} Punkte von der Hand des anderen`, sum, feats, rows: [['Meiste Karten', ...s.most], ['Strafkarten verteilt', ...s.plus]] };
+    const sum = s.hands[1 - w].reduce((n, k) => n + value(k), 0);
+    return { winner: w, text: `${sum} Punkte von der Hand des anderen`, sum, rows: [['Meiste Karten', ...s.most], ['Strafkarten verteilt', ...s.plus]] };
   },
   view: (s, p) => ({
     hand: s.hands[p], theirs: s.hands[1 - p].length, top: s.pile.at(-1), under: s.pile.slice(-4, -1), color: s.color, drew: s.drew && s.turn === p, stack: s.stack, wild: s.wild,

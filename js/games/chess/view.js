@@ -36,7 +36,9 @@ export default function mount(root, api) {
       if (fresh) {
         const slide = (a, b) => { const x = cells[a], y = cells[b], el = y.firstElementChild; el?.animate?.([{ transform: `translate(${x.offsetLeft - y.offsetLeft}px, ${x.offsetTop - y.offsetTop}px)` }, { transform: 'none' }], { duration: 230, easing: 'cubic-bezier(.3,.8,.4,1)' }); };
         slide(n.last.a, n.last.b); if (n.last.castle) { const r = n.last.b > n.last.a; slide(r ? n.last.a + 3 : n.last.a - 4, (n.last.a + n.last.b) / 2); }
-        api.play(n.last.check ? 'bad' : n.last.hit ? 'click' : 'drop'); api.buzz(n.last.check ? [30, 40, 30] : 12);
+        const mv = white(n.pos.b[n.last.b]) === isWhite(), took = n.last.hit ? VALUE[prev.pos.b[n.last.b].toLowerCase()] || 100 : 0;
+        if (n.last.check && !mv) { api.play('bad'); api.buzz([30, 40, 30]); api.shake(board, 2); } else { api.play('drop'); api.buzz(12); }
+        if (took || (n.last.check && mv)) setTimeout(() => api.hit(cells[n.last.b], { p: mv ? me : o, mine: mv, lv: took >= 900 ? 3 : took >= 300 || n.last.check ? 2 : 1, text: mv ? (n.last.check ? 'Schach!' : took >= 900 ? 'Dame!' : '') : '' }), 190);
       }
       rows.forEach((r) => { const sum = (p) => n.taken[p].reduce((k, x) => k + VALUE[x.toLowerCase()], 0), d = Math.round((sum(r.p) - sum(1 - r.p)) / 100); fill(r.taken, [...n.taken[r.p]].sort((a, b) => VALUE[b.toLowerCase()] - VALUE[a.toLowerCase()]).map((p) => h('i', { svg: piece(p) })), d > 0 && h('small', `+${d}`)); r.clock.hidden = !n.time; });
       marks(); clocks(); buttons();

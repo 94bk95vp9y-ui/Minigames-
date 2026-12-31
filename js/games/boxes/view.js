@@ -28,7 +28,7 @@ export default function mount(root, api) {
       v = n; if (!svg) build(n.size); const fresh = prev && JSON.stringify(prev.last) !== JSON.stringify(n.last);
       for (const d of ['h', 'v']) n[d].forEach((p, i) => lines[d][i].setAttribute('class', `kb-line${p < 0 ? '' : ' set p' + p}${n.last?.d === d && n.last.i === i ? ' last' : ''}`));
       n.box.forEach((p, i) => boxes[i].setAttribute('class', `kb-box${p < 0 ? '' : ' set p' + p}`));
-      if (fresh) { api.play(n.last.made ? 'good' : 'tap'); if (n.last.made) api.buzz(18); if (n.last.run >= 4) api.toast(`${n.last.run}er-Kette!`, 900); }
+      if (fresh) { const got = prev ? n.box.map((p, i) => (p >= 0 && prev.box[i] < 0 ? i : -1)).filter((i) => i >= 0) : [], r = n.last.run; if (!got.length) api.play('tap'); got.forEach((i, k) => setTimeout(() => api.hit(boxes[i], { p: n.box[i], mine: n.box[i] === api.me, k: r - got.length + k, lv: r >= 8 ? 3 : r >= 4 ? 2 : 1, text: r > 2 && k === got.length - 1 ? `${r}er-Kette!` : '' }), k * 110)); }
     },
   };
 }

@@ -18,7 +18,7 @@ export default function mount(root, api) {
   function done(p) {
     const a = anim[p]; anim[p] = null;
     const [x, y] = a.path.slice(-2).map((k) => k / 10);
-    if (a.state === 'in') { api.play('cup'); if (p === me) api.buzz([20, 40, 20]); fx.push({ k: 'cup', x, y, t: performance.now(), p }); } else if (a.state === 'water') { api.play('splash'); fx.push({ k: 'ring', x, y, t: performance.now() }); if (p === me) api.toast('Platsch! Ein Strafschlag.', 1500); }
+    if (a.state === 'in') { api.play('cup'); { const n = v.hits[p], d = c.par - n; setTimeout(() => api.hit(s2.px(c.hole[0] + M, c.hole[1] + M), { p, mine: p === me, lv: n === 1 ? 4 : d > 0 ? 3 : 2, text: n === 1 ? 'ASS!' : d > 0 ? `${d} unter Par!` : d === 0 ? 'Par!' : 'Drin!' }), 120); } fx.push({ k: 'cup', x, y, t: performance.now(), p }); } else if (a.state === 'water') { api.play('splash'); fx.push({ k: 'ring', x, y, t: performance.now() }); if (p === me) api.toast('Platsch! Ein Strafschlag.', 1500); }
     layout();
   }
   const box = (g, b, r = 2.5) => { g.beginPath(); g.roundRect(b[0], b[1], b[2], b[3], r); };

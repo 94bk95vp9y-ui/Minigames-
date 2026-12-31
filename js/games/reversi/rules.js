@@ -28,7 +28,7 @@ const base = {
   result(s) {
     if (!s.over) return null;
     const q = [count(s.b, 0), count(s.b, 1)], r = byPoints(q, `${q[0]} zu ${q[1]} Steine`);
-    return { ...r, best: q, feats: [0, 1].map((p) => [CORNERS.every((c) => s.b[c] === p) && 'ecken', r.winner === p && q[p] >= 50 && 'erdrutsch', s.top[p] >= 10 && 'lawine'].filter(Boolean)), rows: [['Steine', ...q], ['Größter Zug', ...s.top]] };
+    return { ...r, best: q, rows: [['Steine', ...q], ['Größter Zug', ...s.top]] };
   },
   view: (s) => ({ ...s, turn: s.over ? null : s.turn, can: s.over ? [] : moves(s.b, s.turn), points: [count(s.b, 0), count(s.b, 1)] }),
 };

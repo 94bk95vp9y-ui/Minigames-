@@ -9,9 +9,12 @@ import { marks, listFor } from '../js/games/word/rules.js';
 import { worth } from '../js/games/dice/rules.js';
 import { randomFleet, badShips } from '../js/games/ships/rules.js';
 import { DRAW_WORDS } from '../js/games/draw/words.js';
-import { QUIZ } from '../js/games/quiz/questions.js';
+import { QUIZ, CATEGORIES, FACTS, GUESSES, pool } from '../js/games/quiz/questions.js';
 import { QUESTIONS } from '../js/games/know/questions.js';
 import { isWord } from '../js/games/dict.js';
+import { common, load, known } from '../js/games/bomb/words.js';
+import { problem, similar } from '../js/games/bomb/rules.js';
+import { LEVELS } from '../js/games/bomb/prompts.js';
 import { START, legal, apply } from '../js/games/chess/engine.js';
 import { run } from '../js/games/pool/physics.js';
 import { COURSES } from '../js/games/golf/courses.js';
@@ -20,6 +23,7 @@ import { lineAt } from '../js/games/connect/rules.js';
 const pick = (r, n) => Math.floor(r() * n);
 // Zufallszug für Spieler p, nur aus dem gebaut, was er sieht.
 const BOTS = {
+  bomb: (v, r) => { if (v.phase === 'load') return { t: 'ok' }; if (v.phase !== 'play' || r() < 0.85) return { t: 'word', n: -1, w: 'x' }; const l = common(v.pre, v.used), x = r(); return x < 0.05 ? { t: 'skip', n: v.n } : { t: 'word', n: v.n, w: x < 0.2 ? 'Quark mit Soße' : l[pick(r, l.length)] }; },
   connect: (v, r) => ({ c: pick(r, 7), use: r() < 0.1 ? 'bomb' : r() < 0.1 ? 'block' : undefined }),
   boxes: (v, r) => ({ d: r() < 0.5 ? 'h' : 'v', i: pick(r, v.h.length) }),
   memory: (v, r) => ({ i: pick(r, v.cards.length) }),
@@ -28,7 +32,7 @@ const BOTS = {
   cards: (v, r) => { const x = r(); return x < 0.1 ? { t: 'call' } : x < 0.15 ? { t: 'catch' } : x < 0.25 ? { t: 'draw' } : x < 0.35 ? { t: 'pass' } : { t: 'play', id: v.hand[pick(r, v.hand.length)]?.id, c: pick(r, 4) }; },
   word: (v, r) => { const L = listFor(v.len); return v.phase === 'show' ? { t: 'next' } : { t: 'guess', w: L[pick(r, L.length)] }; },
   know: (v, r) => v.step === 'show' ? { t: 'next' } : { t: 'pick', step: v.step, o: pick(r, 11) },
-  quiz: (v, r) => v.phase === 'show' ? { t: 'next', n: v.i } : v.phase === 'choose' ? { t: 'cat', c: v.cats[pick(r, 3)] } : r() < 0.1 ? { t: 'joker', k: r() < 0.5 ? 'half' : 'dbl' } : { t: 'pick', n: v.i, o: pick(r, 4), left: 9999999 },
+  quiz: (v, r) => (v.phase === 'intro' ? { t: 'next', n: v.i } : v.phase === 'show' ? { t: 'next', n: v.i } : v.k === 'cat' ? { t: 'cat', n: v.i, c: v.cats[pick(r, 4)] } : r() < 0.1 ? { t: 'joker', n: v.i, k: r() < 0.5 ? 'half' : 'dbl' } : { t: 'pick', n: v.i, left: r() * 15000, o: v.k === 'blitz' ? v.list.map(() => r() < 0.5) : v.k === 'est' ? 0 + GUESSES[v.q][3] + pick(r, 10) : pick(r, v.k === 'bet' ? 3 : 4) }),
   reaction: (v, r) => v.phase === 'play' ? { t: 'done', n: v.i, v: r() * 2000 } : { t: 'ok', n: v.i },
   draw: (v, r) => v.phase === 'pick' ? (r() < 0.2 ? { t: 'pick', own: 'Eigenes Wort' } : { t: 'pick', o: pick(r, 3) }) : v.phase === 'show' ? { t: 'next' } : { t: 'guess', w: DRAW_WORDS[pick(r, DRAW_WORDS.length)] },
   slf: (v, r) => v.phase === 'judge' ? (r() < 0.2 ? { t: 'veto', n: v.i, i: pick(r, v.cats.length), on: r() < 0.5 } : { t: 'next', n: v.i }) : { t: r() < 0.5 ? 'stop' : 'words', n: v.i, w: v.cats.map((c) => v.letter + c), end: r() < 0.3 },
@@ -99,7 +103,7 @@ test('Pause hält die Spieluhr an', () => {
   const x = room(seeded(5)); let now = 1e12; x.act(0, { t: 'propose', g: 'quiz' }, now); x.act(1, { t: 'accept', g: 'quiz' }, now);
   const left = x.view(0, now).game.left;
   for (let i = 0; i < 200; i++) { now += 200; x.tick(now, 200, true); }
-  assert.equal(x.view(0, now).game.left, left); assert.equal(x.view(0).game.v.phase, 'choose');
+  assert.equal(x.view(0, now).game.left, left); assert.equal(x.view(0).game.v.phase, 'intro');
   now += 1000; x.act(0, { t: 'lobby', seq: x.d.seq }, now); x.act(0, { t: 'propose', g: 'chess', o: { time: 3 } }, now); x.act(1, { t: 'accept', g: 'chess' }, now);
   for (let i = 0; i < 100; i++) { now += 200; x.tick(now, 200, true); }
   assert.equal(x.view(0, now).game.left, 180000);
@@ -116,7 +120,9 @@ test('Würfelwertung', () => {
 test('Inhalte sind vollständig', () => {
   assert.ok(WORDS.every((w) => /^[A-Z]{5}$/.test(w))); assert.equal(new Set(WORDS).size, WORDS.length);
   assert.equal(new Set(DRAW_WORDS.map(norm)).size, DRAW_WORDS.length);
-  for (const [c, q, o] of QUIZ) { assert.ok(c && q); assert.equal(new Set(o).size, 4, q); }
+  for (const { q, o } of QUIZ) assert.equal(new Set(o).size, 4, q); assert.equal(new Set(QUIZ.map((x) => x.q)).size, QUIZ.length);
+  for (let c = 0; c < CATEGORIES.length; c++) for (const l of [1, 2]) assert.ok(pool(l, c).length >= 4, CATEGORIES[c] + l);
+  for (const [q, a, , lo, hi, st] of GUESSES) assert.ok(a > lo && a < hi && Number.isInteger((a - lo) / st), q); assert.equal(new Set(FACTS.map((x) => x[0])).size, FACTS.length);
   for (const q of QUESTIONS) { assert.ok(q.q); if (q.s === 'w') assert.equal(new Set(q.o).size, 4, q.q); }
   assert.ok(WORDS6.length > 100 && WORDS6.every((w) => /^[A-Z]{6}$/.test(w)));
   for (let i = 0; i < 50; i++) assert.ok(!badShips(randomFleet(seeded(i))).some(Boolean));
@@ -147,4 +153,12 @@ test('Vier gewinnt: Bombe sprengt, Steine rutschen nach; Serien zählen Sätze',
 test('Wörterbuch und Bahnen', () => {
   for (const w of ['HAUS', 'gehen', 'Bär', 'Müll']) assert.ok(isWord(w), w); assert.ok(!isWord('xqz'));
   assert.equal(COURSES.length, 12);
+});
+
+test('Wortbombe: Wörter werden richtig geprüft, jeder Wortanfang ist lösbar', async () => {
+  await load(); const s = { pre: 'STR', used: ['STRASSE'] };
+  assert.equal(problem(s, 'Strand'), null); assert.equal(problem(s, 'straße'), 'Hatten wir schon!'); assert.match(problem(s, 'Straßen'), /ähnlich/);
+  assert.match(problem(s, 'Haus'), /anfangen/); assert.equal(problem(s, 'STR'), 'Zu kurz'); assert.equal(problem(s, 'strxyz'), 'Kenne ich nicht');
+  assert.ok(similar('katze', 'katzen') && !similar('hand', 'handtuch')); assert.ok(known('Straße') && !known('qqqq'));
+  for (const p of LEVELS.flat()) assert.ok(common(p).filter((w) => known(w)).length >= 1, p);
 });

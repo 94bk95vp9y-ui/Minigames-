@@ -8,9 +8,10 @@ import { sides } from './boxes/rules.js';
 import { worth } from './dice/rules.js';
 import { fits } from './cards/rules.js';
 import { marks, listFor } from './word/rules.js';
-import { DRAW_WORDS } from './draw/words.js';
+import { DRAW_WORDS, TIERS } from './draw/words.js';
 import { SKETCHES } from './draw/sketches.js';
 import { QUESTIONS } from './know/questions.js';
+import { FACTS, GUESSES } from './quiz/questions.js';
 import { run as strike, freeSpot, POCKETS, R as BALL, W as PW, H as PH } from './pool/physics.js';
 import { putt } from './golf/rules.js';
 import { COURSES } from './golf/courses.js';
@@ -18,6 +19,8 @@ import { fly, blast, ARMS } from './tanks/rules.js';
 import { think, legal } from './chess/engine.js';
 import { flips, moves, put, CORNERS } from './reversi/rules.js';
 import { near } from './hunt/rules.js';
+import { problem } from './bomb/rules.js';
+import { common } from './bomb/words.js';
 
 // Ein Zug des Bots; Satzpausen bestätigt er immer.
 export function botMove(id, v, m, s, p) {
@@ -85,6 +88,14 @@ const LEX = {
 const BASE = [2, 5, 8, 11, 14, 17, 21, 14, 18, 20, 18, 8, 23];
 
 export const BOTS = {
+  bomb(v, m, s, p) {
+    if (v.phase === 'load') return v.ok[p] ? null : { a: { t: 'ok' }, ms: 300 };
+    if (v.phase !== 'play' || v.turn !== p) return null;
+    const list = common(v.pre, v.used).filter((w) => !problem(v, w)), [a, b] = [[3000, 11500], [2200, 8800], [1500, 6200]][m.lv], hard = list.length < 20 ? 1.35 : 1;
+    if (!list.length) return v.skips[p] ? { a: { t: 'skip', n: v.n }, ms: 2500 } : null;
+    const w = m.lv === 2 && R() < 0.3 ? list.sort((x, y) => y.length - x.length)[0] : any(list);
+    return { a: { t: 'word', n: v.n, w }, ms: ms(a, b) * hard };
+  },
   connect(v, m, s, p) {
     if (v.turn !== p) return null;
     const b = [...v.b], free = openCols(v, p), left = v.items?.[p], depth = [2, 4, 6][m.lv];
@@ -161,9 +172,14 @@ export const BOTS = {
     return (v.step === 'guess' ? v.myGuess : v.mine) !== null ? null : { a: { t: 'pick', step: v.step, o }, ms: ms(1200, 3000) };
   },
   quiz(v, m, s, p) {
-    if (v.phase === 'choose') return v.by === p ? { a: { t: 'cat', c: any(v.cats) }, ms: 1600 } : null;
+    const pick = (o, a, b) => (v.mine !== null ? null : { a: { t: 'pick', n: v.i, o, left: 0 }, ms: ms(a, b) }), good = [0.4, 0.6, 0.85][m.lv];
+    if (v.phase === 'intro') return null;
     if (v.phase === 'show') return next(v, p, { n: v.i });
-    return v.mine !== null ? null : { a: { t: 'pick', n: v.i, o: R() < [0.4, 0.6, 0.85][m.lv] ? s.order.indexOf(0) : int(4), left: 0 }, ms: ms(2500, 8000) };
+    if (v.k === 'cat') return v.by === p ? { a: { t: 'cat', n: v.i, c: any(v.cats) }, ms: 1600 } : null;
+    if (v.k === 'bet') return pick(int(3), 1500, 4000);
+    if (v.k === 'blitz') return pick(v.list.slice(0, [7, 10, 13][m.lv]).map((k) => (R() < good + 0.1 ? FACTS[k][1] : !FACTS[k][1])), 20000, 23000);
+    if (v.k === 'est') { const [, t, , lo, hi, st] = GUESSES[v.q], x = t + (R() - 0.5) * (hi - lo) * [0.5, 0.3, 0.12][m.lv]; return pick(lo + Math.round((Math.max(lo, Math.min(hi, x)) - lo) / st) * st, 5000, 11000); }
+    return pick(R() < good - v.l * 0.08 ? s.order.indexOf(0) : int(4), 2500, 8000);
   },
   reaction(v, m, s, p) {
     if (v.phase !== 'play') return v.ok[p] ? null : { a: { t: 'ok', n: v.i }, ms: ms(700, 1200) };
@@ -182,7 +198,7 @@ export const BOTS = {
     }
     if (v.drawer === p) return null;
     if (m.turn !== v.i) { m.turn = v.i; m.need = 3 + int(4); }
-    return { a: { t: 'guess', w: v.tries.length >= m.need ? s.word : any(DRAW_WORDS) }, ms: ms(4500, 8500) };
+    return { a: { t: 'guess', w: v.tries.length >= m.need ? s.word : any(TIERS[v.tier].filter((w) => w.length === v.mask.length).concat(TIERS[v.tier].slice(0, 3))) }, ms: ms(4500, 8500) };
   },
   slf(v, m, s, p) {
     if (v.phase === 'judge') return next(v, p, { n: v.i });
