@@ -122,6 +122,23 @@ for (const id of Object.keys(GAMES).filter((k) => !only || only.includes(k))) {
   });
 }
 
+test('Starten und Vorschlagen: der Ersteller startet, der Gast schlägt vor', () => {
+  const fresh = () => room(seeded(7)), at = 1e12, go = (x, p, g, o) => x.act(p, { t: 'propose', g, o }, at);
+  let x = fresh(); // Der Ersteller startet, ohne Antwort geht es nach dem Vorlauf von selbst los.
+  assert.ok(go(x, 0, 'connect')); assert.equal(x.d.phase, 'lobby'); assert.ok(x.view(1, at).proposal.left > 5000);
+  for (let t = 0; t < 11000; t += 200) x.tick(at + t, 200, false); assert.equal(x.d.phase, 'lobby');
+  for (let t = 11000; t < 12400; t += 200) x.tick(at + t, 200, false); assert.equal(x.d.phase, 'game');
+  x.act(0, { t: 'lobby', seq: x.d.seq }); go(x, 0, 'connect'); assert.ok(x.view(1, at).proposal.left <= 5000, 'bekanntes Spiel startet schneller');
+  x = fresh(); go(x, 0, 'chess'); for (let t = 0; t < 60000; t += 200) x.tick(at + t, 200, true); assert.equal(x.d.phase, 'lobby', 'ohne Gast läuft kein Vorlauf'); assert.ok(x.act(1, { t: 'accept', g: 'chess' })); assert.equal(x.d.phase, 'game');
+  x = fresh(); go(x, 0, 'chess'); assert.ok(!x.act(0, { t: 'hold', g: 'chess' })); assert.ok(x.act(1, { t: 'hold', g: 'chess' })); for (let t = 0; t < 60000; t += 200) x.tick(at + t, 200, false); assert.equal(x.d.phase, 'lobby', 'Gast liest noch'); assert.ok(x.act(1, { t: 'accept', g: 'chess' }));
+  x = fresh(); // Ein Vorschlag vom Gast startet nichts und sperrt nichts.
+  assert.ok(go(x, 1, 'pool', { wins: 2 })); for (let t = 0; t < 60000; t += 200) x.tick(at + t, 200, false); assert.equal(x.d.phase, 'lobby'); assert.equal(x.view(0, at).proposal.left, 0);
+  assert.ok(!x.act(1, { t: 'accept', g: 'pool' }), 'Gast startet nicht selbst'); assert.ok(go(x, 1, 'golf')); assert.equal(x.d.proposal.g, 'golf', 'neuer Vorschlag ersetzt den alten');
+  assert.ok(go(x, 0, 'darts')); assert.deepEqual([x.d.proposal.g, x.d.proposal.by], ['darts', 0], 'Ersteller darf etwas anderes starten'); assert.ok(!go(x, 1, 'golf'), 'zu spät');
+  assert.ok(!x.act(1, { t: 'decline', g: 'golf', by: 1 }), 'veraltetes Zurückziehen trifft nicht den Start'); assert.ok(x.act(1, { t: 'decline', g: 'darts', by: 0 })); assert.equal(x.d.proposal, null);
+  go(x, 1, 'pool', { wins: 2 }); assert.ok(go(x, 0, 'pool', { wins: 3 })); assert.equal(x.d.phase, 'game'); assert.equal(x.d.game.o.wins, 3, 'Einstellung des Erstellers zählt');
+});
+
 test('Spieleabend: Plan, Punkte, Tauschen, Stechen, vorzeitiges Ende', () => {
   const both = (x, a) => { assert.ok(x.act(0, a())); assert.ok(x.act(1, a())); }, go = (x) => both(x, () => ({ t: 'cup', seq: x.d.seq, i: x.d.cup.i })), again = (x) => both(x, () => ({ t: 'again', seq: x.d.seq }));
   const fake = (x, w) => { const G = GAMES[x.d.game.id], old = [G.result, G.action]; G.result = () => ({ winner: w, text: 't' }); G.action = () => true; x.act(0, { t: 'game', seq: x.d.seq, a: {} }); [G.result, G.action] = old; };

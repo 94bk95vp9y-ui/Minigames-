@@ -55,12 +55,28 @@ async function pair({ a = 'iPhone 13', b = 'Galaxy S9+' } = {}) {
 }
 
 const PARTS = {
+  async 'Gast schlägt vor, Host startet'() {
+    const x = await pair(), { A, B } = x, open = async (p, name) => { await p.locator('.gcard', { has: p.getByRole('heading', { name, exact: true }) }).tap(); await p.waitForSelector('.hub'); }, phase = async () => { const d = await x.room(); return `${d.phase} ${d.proposal?.g || d.game?.id || ''}`; };
+    const names = (p) => p.locator('.gcard h3').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')).join()); assert.equal(await names(A), await names(B), 'beide sehen dieselben Spiele');
+    await open(B, 'Billard'); assert.equal(await B.getByRole('button', { name: 'Starten' }).count(), 0, 'Gast startet nicht'); await B.locator('.hub .seg button', { hasText: '9-Ball' }).tap(); await B.getByRole('button', { name: 'Vorschlagen' }).tap();
+    await A.locator('.offer').getByText('Lea schlägt vor').waitFor(); await A.locator('.offer').getByText(/9-Ball/).waitFor(); await B.locator('.offer').getByText('Dein Vorschlag').waitFor(); assert.equal(await phase(), 'lobby pool');
+    await B.locator('.wall').evaluate((e) => { e.scrollTop = 900; }); await open(B, 'Schach'); await B.getByRole('button', { name: 'Vorschlagen' }).tap(); await A.locator('.offer').getByText('Schach').waitFor(); // neuer Vorschlag ersetzt den alten
+    await B.getByLabel('Vorschlag zurückziehen').tap(); await A.getByText('Lea hat den Vorschlag zurückgezogen.').waitFor(); await A.locator('.ticket').waitFor({ state: 'detached' });
+    await open(B, 'Billard'); await B.getByRole('button', { name: 'Vorschlagen' }).tap(); await A.getByLabel('Vorschlag ablehnen').tap(); await B.getByText('Tom möchte lieber etwas anderes.').waitFor();
+    await open(B, 'Billard'); await B.getByRole('button', { name: 'Vorschlagen' }).tap(); await A.locator('.offer .what').tap(); await A.getByText('Lea schlägt das vor').waitFor(); assert.equal(await A.locator('.hub .seg .on', { hasText: '9-Ball' }).count(), 1, 'Einstellung des Gasts übernommen');
+    await A.reload(); await A.getByLabel('Dein Name').waitFor({ timeout: 1500 }).catch(() => 0); if (await A.locator('.menu').count()) await A.getByText(/Weiter gegen/).tap(); await A.locator('.offer').getByRole('button', { name: 'Starten' }).tap(); // Vorschlag übersteht Neuladen
+    await B.waitForSelector('.game'); assert.equal(await phase(), 'game pool'); assert.equal((await x.room()).game.o.mode, 'nine');
+    await x.act(A, { t: 'lobby', seq: (await x.room()).seq }); await B.waitForSelector('.lobby'); await open(B, 'Schach'); await B.getByRole('button', { name: 'Vorschlagen' }).tap(); await A.locator('.offer').getByText('Schach').waitFor();
+    await open(A, 'Billard'); await A.locator('.hub > .dock .main').tap(); await B.getByText('Tom startet Billard').waitFor(); await B.getByText('Erst lesen').tap(); await A.getByText('Lea liest noch die Regeln').waitFor(); await wait(5600); assert.equal(await phase(), 'lobby pool'); await A.getByText('Abbrechen').tap(); await B.getByText('Tom hat abgebrochen.').waitFor();
+    await A.locator('.hub > .dock .main').tap(); await B.getByText('Tom startet Billard').waitFor(); await A.waitForSelector('.game', { timeout: 9000 }); await B.waitForSelector('.game'); // ohne Antwort startet es von selbst
+    return x;
+  },
   async 'Lobby, Vier gewinnt, Ergebnis, Revanche'() {
     const x = await pair(), { A, B } = x;
     await A.locator('.gcard:has([aria-label="Vier gewinnt"])').tap();
-    await A.locator('.hub .seg button', { hasText: 'Bombe' }).tap(); await A.getByText('Lea herausfordern').tap();
+    await A.locator('.hub .seg button', { hasText: 'Bombe' }).tap(); await A.getByRole('button', { name: 'Starten' }).tap();
     await B.locator('.sheet').getByText(/Bombe/).first().waitFor();
-    await B.getByText('Lieber etwas anderes').tap();
+    await B.getByText('Lieber nicht').tap();
     await A.getByText('Lea möchte lieber etwas anderes.').waitFor();
     await x.start('connect', { wins: 2 });
     const first = await x.turn(), four = async () => { const lead = await x.turn(); for (let i = 0; i < 7; i++) { const p = await x.turn(), n = (await x.s()).b.filter((k) => k >= 0).length; await p.getByLabel(`Spalte ${p === lead ? 1 : 2}`).tap(); if (i < 6) await x.until('Stein liegt', async () => (await x.s()).b.filter((k) => k >= 0).length > n); } };
@@ -479,7 +495,7 @@ PARTS['Funkspruch und Sudoku zusammen'] = async () => {
 
 PARTS['Spieleabend: Plan, Tauschen, Neuladen, Sieger'] = async () => {
   const x = await pair(), { A, B } = x, cup = async () => (await x.room()).cup;
-  await B.locator('.gcard', { has: B.getByRole('heading', { name: 'Spieleabend' }) }).tap(); await B.locator('.hub .seg button', { hasText: '3 Spiele' }).tap(); await B.locator('.hub .seg button', { hasText: 'Massage' }).tap(); await B.getByText('Tom herausfordern').tap(); await A.getByText('Los geht’s').tap();
+  await B.locator('.gcard', { has: B.getByRole('heading', { name: 'Spieleabend' }) }).tap(); await B.locator('.hub .seg button', { hasText: '3 Spiele' }).tap(); await B.locator('.hub .seg button', { hasText: 'Massage' }).tap(); await B.getByRole('button', { name: 'Vorschlagen' }).tap(); await A.locator('.offer').getByRole('button', { name: 'Starten' }).tap();
   for (const p of [A, B]) await p.locator('.strips .nextup').waitFor(); const old = (await cup()).ids[0]; await A.getByText('Tauschen (1×)').tap(); await x.until('getauscht', async () => (await cup()).ids[0] !== old);
   await A.evaluate(() => { window.__session.room.d.cup.ids = ['nine', 'mines', 'connect']; }); let games = 0;
   for (; games < 5 && !(await cup()).over; games++) {

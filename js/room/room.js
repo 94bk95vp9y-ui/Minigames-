@@ -5,6 +5,8 @@ import { GAMES } from '../games/rules.js';
 import { cleanOptions } from '../games/util.js';
 import * as evening from './cup.js';
 
+const LEAD_NEW = 12000, LEAD_KNOWN = 5000; // Vorlauf, wenn der Ersteller startet: beim ersten Mal Zeit für die Regeln
+
 export class Room {
   constructor(data, rng = Math.random) {
     this.rng = rng;
@@ -46,20 +48,27 @@ export class Room {
     const d = this.d;
     if (!d.players[1]) return false;
     switch (a.t) {
-      case 'propose':
+      // Der Ersteller startet: Der Gast sieht das Spiel samt Regeln, nach kurzem Vorlauf geht es von selbst los.
+      // Der Gast schlägt vor: Das steht beim Ersteller, bis er startet, ablehnt oder etwas anderes wählt.
+      case 'propose': {
         if (d.phase !== 'lobby' || (a.g !== 'cup' && !Object.hasOwn(GAMES, a.g))) return false;
-        if (d.proposal && d.proposal.by !== p) {
-          if (d.proposal.g !== a.g) return false;
-          this.#begin(now);
-        } else d.proposal = { g: a.g, by: p, o: cleanOptions(a.g === 'cup' ? evening.CUP : GAMES[a.g].options, a.o) };
+        const old = d.proposal, o = cleanOptions(a.g === 'cup' ? evening.CUP : GAMES[a.g].options, a.o);
+        if (old && old.by !== p && old.g === a.g) { if (p === 0) old.o = o; this.#begin(now); return true; } // beide wollen dasselbe
+        if (old?.by === 0 && p === 1) return false; // zu spät, es läuft schon an
+        d.proposal = { g: a.g, by: p, o, at: p === 0 ? now + (d.tally[a.g] ? LEAD_KNOWN : LEAD_NEW) : 0 };
         return true;
+      }
       case 'accept':
         if (d.phase !== 'lobby' || !d.proposal || d.proposal.by === p || d.proposal.g !== a.g) return false;
         this.#begin(now);
         return true;
       case 'decline':
-        if (!d.proposal) return false;
+        if (!d.proposal || (a.g && (a.g !== d.proposal.g || a.by !== d.proposal.by))) return false;
         d.proposal = null;
+        return true;
+      case 'hold': // Der Gast will erst in Ruhe lesen
+        if (p !== 1 || !d.proposal?.at || a.g !== d.proposal.g) return false;
+        d.proposal.at = 0;
         return true;
       case 'game': {
         if (d.phase !== 'game' || a.seq !== d.seq || !a.a || typeof a.a !== 'object') return false;
@@ -124,6 +133,10 @@ export class Room {
     const d = this.d;
     let changed = false;
     if (d.paused !== paused) { d.paused = paused; changed = true; }
+    if (d.phase === 'lobby' && d.proposal?.at) {
+      if (paused || dt > 1500) d.proposal.at += dt; else if (now >= d.proposal.at) { this.#begin(now); return true; }
+      return changed;
+    }
     if (d.phase !== 'game') return changed;
     const s = d.game.s;
     if (paused || dt > 1500) {
@@ -145,7 +158,7 @@ export class Room {
     return structuredClone({
       code: d.code, epoch: d.epoch, me: p, players: d.players.map((x) => x && { name: x.name }),
       score: d.score, tally: Object.fromEntries(Object.entries(d.tally).map(([k, v]) => [k, v.w])),
-      phase: d.phase, proposal: d.proposal, cup: d.cup || null, seq: d.seq, result: d.result, again: d.again, paused: d.paused,
+      phase: d.phase, proposal: d.proposal && { ...d.proposal, at: 0, left: d.proposal.at ? Math.max(1, d.proposal.at - now) : 0 }, cup: d.cup || null, seq: d.seq, result: d.result, again: d.again, paused: d.paused,
       game: d.game && {
         id: d.game.id, o: d.game.o,
         left: d.game.s.deadline ? Math.max(0, d.game.s.deadline - now) : 0,

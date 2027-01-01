@@ -46,7 +46,7 @@ export class SoloSession {
 
   #plan() {
     const d = this.room.d;
-    if (d.phase === 'lobby') return d.proposal?.by === 0 ? { key: 'p' + d.proposal.g, ms: 900, a: { t: 'accept', g: d.proposal.g } } : null;
+    if (d.phase === 'lobby') return d.proposal?.by === 0 ? { key: 'p' + d.proposal.g, ms: 60, a: { t: 'accept', g: d.proposal.g } } : null;
     if (d.phase === 'result') return d.again[0] ? { key: 'again', ms: 900, a: { t: 'again', seq: d.seq } } : null;
     if (d.phase === 'cup') return d.cup.ok[0] ? { key: `cup${d.seq}/${d.cup.i}`, ms: 700, a: { t: 'cup', seq: d.seq, i: d.cup.i } } : null;
     if (this.seq !== d.seq) { this.seq = d.seq; this.memo = {}; }

@@ -11,6 +11,8 @@ Private Minispiele-Seite für zwei Personen, jede am eigenen Handy. Statische We
 
 **12 Sachen zum gemeinsam Machen, ohne Sieger:** Funkspruch, Sudoku, Leinwand, Puzzle, Ein Gedanke, Wellenlänge, Fingerspitzen, Faltmonster, Was machen wir?, Redestoff, Faltgeschichte, Glücksrad. Fertige Bilder lassen sich auf dem Handy sichern.
 
+**Wer startet?** Wer den Raum erstellt hat, startet die Spiele. Der Gast sieht kurz die Regeln, dann geht es von selbst los (beim ersten Mal nach 12 Sekunden, sonst nach 5). Er kann sofort loslegen, in Ruhe lesen oder ablehnen. Umgekehrt schlägt der Gast Spiele vor: Das erscheint beim Ersteller als Meldung zum Starten, Ansehen oder Ablehnen und sperrt nichts.
+
 **Spieleabend:** drei, fünf oder sieben kurze Spiele am Stück mit einem Gesamtsieger. Jeder darf einmal tauschen, das letzte Spiel zählt doppelt, bei Gleichstand entscheidet Schnick Schnack Schnuck. Auf Wunsch mit Einsatz. Welche Spiele gezogen werden, steht in `js/room/cup.js`.
 
 Jedes Spiel hat eine eigene Seite mit Einstellungen, Duell-Stand und Rekord. Rekorde liegen nur im Browser des jeweiligen Handys.
