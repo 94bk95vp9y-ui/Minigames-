@@ -299,13 +299,14 @@ function strength() { // Spielstärke von Robo
 }
 // Muster der Wand: w = ganze Breite, t = hoch, s = quer. Links und rechts versetzt wie geklebt.
 function pattern(n) { const out = n % 2 ? ['w'] : []; for (let k = n - out.length; k > 0;) { if (k >= 4) { out.push('t', 's', 't', 's'); k -= 4; } else { out.push('t', 't'); k -= 2; } } return out; }
-// Zweizeilige Titel brauchen Höhe: Sie bekommen zuerst die hohen Plätze.
+// Mehrzeilige Titel brauchen die hohen Karten, sonst liegt das Motiv auf der Schrift.
 function arrange(ids) {
-  const two = ids.filter((id) => TITLE[id]?.length > 1), one = ids.filter((id) => !two.includes(id));
-  return pattern(ids.length).map((size) => [(size === 's' ? one.shift() || two.shift() : two.shift() || one.shift()), size]);
+  const n = (id) => Math.min(3, TITLE[id]?.length || 1), rows = { 1: [], 2: [], 3: [] }, want = { s: [1, 2, 3], t: [3, 2, 1], w: [2, 3, 1] }; ids.forEach((id) => rows[n(id)].push(id));
+  return pattern(ids.length).map((size) => [rows[want[size].find((k) => rows[k].length)].shift(), size]);
 }
 function card(id, size) {
-  const tally = h('span.tally'), isNew = META[id].neu && !view.tally[id], el = h('button.gcard.tone', { class: size + (TITLE[id]?.length > 1 ? ' two' : ''), style: tone(id), onclick: () => detail(id, el) }, nameOf('h3', id, size === 'w' ? 0.2 : 0.17, 1.25), h('span.ico', { svg: ART[id] }), tally, isNew && h('span.neu', 'Neu'));
+  const tally = h('span.tally'), isNew = META[id].neu && !view.tally[id] && !store.get('gespielt')?.[id], // „Neu“ gilt, bis ihr es einmal gespielt habt
+    el = h('button.gcard.tone', { class: size + (TITLE[id]?.length > 1 ? ' two' : ''), style: tone(id), onclick: () => detail(id, el) }, nameOf('h3', id, size === 'w' ? 0.2 : 0.17, 1.25), h('span.ico', { svg: ART[id] }), tally, isNew && h('span.neu', 'Neu'));
   return { el, tally };
 }
 // Alle Spielansichten nach und nach im Hintergrund holen, damit jedes Spiel sofort aufgeht.
@@ -453,7 +454,7 @@ function renderGame() {
   picked = null;
   const key = `${view.seq}/${view.game.v.series?.n ?? 0}`; // neuer Satz = frisches Brett
   if (!game || game.key !== key || screen?.name !== 'game') {
-    closeGame(); screen = null; if (view.phase === 'game') store.set('recent', [view.game.id, ...recent().filter((id) => id !== view.game.id)].slice(0, 6));
+    closeGame(); screen = null; if (view.phase === 'game') { store.set('gespielt', { ...store.get('gespielt'), [view.game.id]: 1 }); store.set('recent', [view.game.id, ...recent().filter((id) => id !== view.game.id)].slice(0, 6)); }
     const m = view.me, chips = [m, 1 - m].map((p) => ({ p, num: h('b'), name: h('span'), sets: h('em') }));
     const net = h('div.netline'), status = h('p.status', { 'aria-live': 'polite' }), stage = h('div.stage');
     chips.forEach((c) => { c.el = h('div.chip', { class: pc(c.p) }, c.name, c.sets, c.num); });

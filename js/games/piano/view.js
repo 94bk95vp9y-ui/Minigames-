@@ -31,7 +31,7 @@ export default function mount(root, api) {
   return {
     destroy: () => s.stop(), wait: () => 0,
     update(x, prev) {
-      v = x; if (!lane) { lane = lanes(x.seed, x.song); tune = SONGS[x.song][1]; n = shown = x.num; done = x.t[me] !== null; t0 = performance.now() - Math.max(0, TOTAL + READY - api.left()); if (x.t[o] !== null) t0 = performance.now() - READY - x.t[o]; last = performance.now(); s.loop(); }
+      v = x; if (!lane) { lane = lanes(x.seed, x.song); tune = SONGS[x.song][1]; n = shown = x.num; done = x.t[me] !== null; t0 = performance.now() - Math.max(0, TOTAL + READY - api.left()); if (x.t[o] !== null) t0 = performance.now() - READY - x.t[o]; last = performance.now(); s.loop(() => shown !== n || bad >= 0 || time() < 300 || api.paused() || performance.now() - (lit.get(n - 1) || 0) < 260); }
       bars[0].style.setProperty('--x', n / LEN); bars[1].style.setProperty('--x', x.points[o] / LEN);
       if (prev && x.t[o] !== null && prev.t[o] === null && !done) api.play('turn');
       return done ? 'Geschafft!' : x.t[o] !== null ? `${api.names[o]} ist durch!` : SONGS[x.song][0];
