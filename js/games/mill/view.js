@@ -1,7 +1,7 @@
 import { h, fill, pc } from '../../ui/kit.js';
 import { SPOTS, LINES } from './rules.js';
 const X = (k) => 8 + k * 14;
-const GRID = `<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#5b3a1f" stroke-width="1.800" stroke-linecap="round">${LINES.map((l) => `<path d="M${SPOTS[l[0]].map(X).join(' ')}L${SPOTS[l[2]].map(X).join(' ')}"/>`).join('')}</g></svg>`;
+const GRID = `<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#17130e" stroke-width="2.2" stroke-linecap="square">${LINES.map((l) => `<path d="M${SPOTS[l[0]].map(X).join(' ')}L${SPOTS[l[2]].map(X).join(' ')}"/>`).join('')}</g></svg>`;
 export default function mount(root, api) {
   const me = api.me, o = 1 - me; let v = null, sel = -1, sent = -1, busy = 0;
   const spots = SPOTS.map(([x, y], i) => h('button.mspot', { 'aria-label': `Punkt ${i + 1}`, style: { left: `${X(x)}%`, top: `${X(y)}%` }, onclick: () => tap(i) })), glow = h('div.layer.mglow'), hand = [o, me].map((p) => ({ p, el: h('div.mhand', { class: pc(p) }) }));

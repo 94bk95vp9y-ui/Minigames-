@@ -1,12 +1,13 @@
 // Schiffe von oben, waagerecht, 40 Einheiten je Feld. Bug zeigt nach rechts.
-const gun = (x, d = 1, s = 1) => `<g transform="translate(${x} 20) scale(${d * s} ${s})"><path d="M3-2.500h13M3 2.500h13" stroke="#38424d" stroke-width="2.400"/><circle r="6.500" fill="#5d6b78" stroke="#38424d" stroke-width="1.500"/><circle r="2.500" cx="-1" cy="-1" fill="#8b9aa8"/></g>`;
-const box = (x, y, w, h, f = '#a9b6c1', r = 2.5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" stroke="#4a5763" stroke-width="1.300"/>`;
-const hull = (l, w, fill, deck) => { const e = l * 40, a = 20 - w / 2, b = 20 + w / 2; return `<path d="M9 ${a + 1}C5 ${a + 4} 5 ${b - 4} 9 ${b - 1}L${e - 34} ${b}C${e - 18} ${b - 1} ${e - 8} 25 ${e - 3} 20 ${e - 8} 15 ${e - 18} ${a + 1} ${e - 34} ${a}z" fill="${fill}" stroke="#2f3a45" stroke-width="2"/><path d="M12 ${a + 5}h${e - 50}c10 1 18 5 24 ${w / 2 - 5}-6 ${w / 2 - 6}-14 ${w / 2 - 5}-24 ${w / 2 - 5}h-${e - 50}z" fill="${deck}"/>`; };
+const K = '#17130e', P = '#fff3dc', Y = '#ffc81e';
+const gun = (x, d = 1, s = 1) => `<g transform="translate(${x} 20) scale(${d * s} ${s})"><path d="M0-3h17M0 3h17" stroke="${P}" stroke-width="2.6"/><circle r="6.5" fill="${P}"/><circle r="2.6" fill="${K}"/></g>`;
+const box = (x, y, w, h, f = P) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
+const hull = (l, w) => { const e = l * 40, a = 20 - w / 2, b = 20 + w / 2; return `<path d="M5 ${a}L5 ${b}L${e - 34} ${b}C${e - 18} ${b} ${e - 8} 26 ${e - 2} 20 ${e - 8} 14 ${e - 18} ${a} ${e - 34} ${a}z" fill="${K}"/>`; };
 const ART = {
-  0: `${hull(5, 32, '#5f6c78', '#75828e')}<path d="M14 12h150" stroke="#fff" stroke-width="1.500" stroke-dasharray="9 7"/><path d="M14 20h166" stroke="#ffd35c" stroke-width="1.700" stroke-dasharray="12 6"/><path d="m60 34 74-22" stroke="#ffffff70" stroke-width="1.200"/>${box(92, 26, 34, 9, '#aab7c2')}${box(100, 28, 9, 5, '#33404c', 1)}<circle cx="118" cy="30.500" r="2.600" fill="#ff7b67"/>${[26, 46, 66, 146].map((x) => `<path d="M${x} 13.500h12l-4-4.500M${x + 12} 13.500l-4 4.500M${x + 1} 11v5" stroke="#e8eef3" stroke-width="2.200" fill="none"/>`).join('')}`,
-  1: `${hull(4, 27, '#6d7b88', '#8c9aa6')}${gun(28, -1)}${gun(104)}${gun(122, 1, 0.9)}${box(48, 11, 40, 18)}${box(56, 14, 15, 12, '#c6d0d8')}<circle cx="80" cy="20" r="4.500" fill="#39434e"/><circle cx="63" cy="20" r="3" fill="#ff7b67"/>`,
-  2: `${hull(3, 23, '#74828e', '#95a3ae')}${gun(22, -1, 0.85)}${gun(82, 1, 0.85)}${box(38, 12, 30, 16)}<circle cx="46" cy="20" r="3.800" fill="#39434e"/>${box(54, 15, 10, 10, '#cfd8df')}`,
-  3: `<path d="M8 20c2-7 10-9 22-9h48c18 0 32 4 38 9-6 5-20 9-38 9H30c-12 0-20-2-22-9z" fill="#2f4552" stroke="#192831" stroke-width="2"/><path d="M14 17c6-3 12-3 18-3h46c12 0 20 1 27 4" stroke="#6d8b99" stroke-width="1.800" fill="none"/><path d="M10 9 20 17M10 31 20 23" stroke="#192831" stroke-width="4"/>${box(50, 14, 22, 12, '#466270', 6)}<circle cx="62" cy="20" r="2.600" fill="#ffc65c"/>`,
-  4: `${hull(2, 21, '#7c8a95', '#9dabb5')}${gun(52, 1, 0.7)}${box(17, 13, 20, 14)}<circle cx="24" cy="20" r="3" fill="#39434e"/><circle cx="32" cy="20" r="2" fill="#ff7b67"/>`,
+  0: `${hull(5, 32)}<path d="M14 20h164" stroke="${Y}" stroke-width="3" stroke-dasharray="14 8"/>${box(92, 25, 36, 7)}${[22, 42, 62, 140].map((x) => `<path d="M${x} 9l12 4-12 4 3-4z" fill="${P}"/>`).join('')}`,
+  1: `${hull(4, 28)}${gun(28, -1)}${gun(104)}${gun(124, 1, 0.8)}${box(48, 12, 38, 16)}<circle cx="60" cy="20" r="4.500" fill="${K}"/><circle cx="74" cy="20" r="4.500" fill="${Y}"/>`,
+  2: `${hull(3, 25)}${gun(22, -1, 0.85)}${gun(82, 1, 0.85)}${box(38, 12, 28, 16)}<circle cx="52" cy="20" r="4.500" fill="${K}"/>`,
+  3: `<path d="M6 20c2-8 10-10 24-10h48c18 0 32 4 38 10-6 6-20 10-38 10H30C16 30 8 28 6 20z" fill="${K}"/><path d="M6 8 16 20M6 32l10-12" stroke="${K}" stroke-width="5"/><rect x="48" y="14" width="26" height="12" rx="6" fill="${P}"/><circle cx="61" cy="20" r="3.200" fill="${K}"/>`,
+  4: `${hull(2, 23)}${gun(50, 1, 0.75)}${box(15, 13, 20, 14)}<circle cx="25" cy="20" r="4" fill="${K}"/>`,
 };
-export const shipSvg = (id, l) => `<svg viewBox="0 0 ${l * 40} 40" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[id]}</svg>`;
+export const shipSvg = (id, l) => `<svg viewBox="0 0 ${l * 40} 40" fill="none" aria-hidden="true">${ART[id]}</svg>`;

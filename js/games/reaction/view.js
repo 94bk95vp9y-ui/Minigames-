@@ -1,12 +1,12 @@
 import { h, fill, nextButton, pc } from '../../ui/kit.js';
 import { seeded } from '../util.js';
 const INFO = {
-  ampel: ['Ampel', 'Warte auf Türkis, dann sofort tippen. Zu früh verliert!'], ziele: ['Zielscheiben', 'Triff zehn Ziele so schnell du kannst.'],
+  ampel: ['Ampel', 'Warte auf Grün, dann sofort tippen. Zu früh verliert!'], ziele: ['Zielscheiben', 'Triff zehn Ziele so schnell du kannst.'],
   folge: ['Der Reihe nach', 'Tippe die Zahlen von 1 bis 12 in der richtigen Reihenfolge.'], farbe: ['Farbchaos', 'Passt das Wort zu seiner Farbe? Sechsmal entscheiden, ein Fehler kostet 2 Sekunden.'],
   zaehlen: ['Zählmeister', 'Wie viele Punkte siehst du? Ein Fehler kostet 3 Sekunden.'], stopp: ['Innere Uhr', 'Stoppe möglichst genau bei 5,00 Sekunden. Die Anzeige verschwindet!'],
   rechnen: ['Kopfrechnen', 'Fünf Aufgaben. Ein Fehler kostet 2 Sekunden.'],
   merken: ['Leuchtfolge', 'Merk dir die Reihenfolge der Lichter und tippe sie nach. Es werden immer mehr!'], anders: ['Finde den Anderen', 'Ein Feld hat eine etwas andere Farbe. Fünf Runden, ein Fehler kostet 2 Sekunden.'],
-  tippen: ['Tipp-Sturm', 'Tippe so schnell du kannst auf 30.'], pfeile: ['Pfeilgewitter', 'Türkis: Tippe die Pfeilrichtung. Koralle: genau andersherum! Fehler: 1,5 Sekunden.'],
+  tippen: ['Tipp-Sturm', 'Tippe so schnell du kannst auf 30.'], pfeile: ['Pfeilgewitter', 'Gelber Pfeil: Tippe seine Richtung. Rosa Pfeil: genau andersherum! Fehler: 1,5 Sekunden.'],
   halten: ['Volltanken', 'Halte gedrückt und lass genau bei der Markierung los.'], groesser: ['Größer!', 'Tippe immer auf die größere Seite. Acht Runden, ein Fehler kostet 2 Sekunden.'], maulwurf: ['Maulwurf', 'Triff zwölf Maulwürfe. Der Igel tut weh: 2 Sekunden!'],
 };
 const now = () => performance.now();
@@ -38,7 +38,7 @@ const RUN = {
     fill(box, h('div.nums', mix(r, Array.from({ length: 12 }, (_, i) => i + 1)).map((x) => { const b = h('button', x); b.addEventListener('pointerdown', () => { if (x !== n) { if (x > n) oops(box, api); return; } b.classList.add('off'); api.play('tap'); if (n++ === 12) done(now() - t0); }); return b; })));
   },
   farbe(box, r, done, api) {
-    const N = ['Rot', 'Grün', 'Gelb', 'Blau'], C = ['#ff5a5a', '#4fd07a', '#ffd23f', '#4fa8ff'], int = ints(r), t0 = now(); let n = 0, pen = 0;
+    const N = ['Rot', 'Grün', 'Gelb', 'Blau'], C = ['#ff4b33', '#00c27a', '#ffc81e', '#4f86ff'], int = ints(r), t0 = now(); let n = 0, pen = 0;
     const next = () => {
       if (n === 6) { done(now() - t0 + pen); return; }
       const w = int(0, 3), same = r() < 0.5, c = same ? w : (w + int(1, 3)) % 4;
@@ -85,7 +85,7 @@ const RUN = {
   tippen(box, r, done, api) { let n = 0, t0 = 0; const b = h('button.lamp.go', '30'); b.addEventListener('pointerdown', () => { if (!n) t0 = now(); n++; b.textContent = 30 - n; b.style.scale = 1 + n / 90; if (n % 5 === 0) api.play('tap'); if (n === 30) done(now() - t0); }); fill(box, h('div.clock', 'Los!'), b); },
   pfeile(box, r, done, api) {
     const int = ints(r), t0 = now(), A = ['↑', '→', '↓', '←']; let n = 0, pen = 0;
-    const next = () => { if (n === 8) { done(now() - t0 + pen); return; } const d = int(0, 3), flip = r() < 0.4, want = flip ? (d + 2) % 4 : d; const key = (k) => { const b = h('button.akey', { class: 'a' + k, 'data-ok': k === want ? 1 : 0, 'aria-label': ['hoch', 'rechts', 'runter', 'links'][k] }, A[k]); b.addEventListener('pointerdown', () => { if (k !== want) { pen += 1500; oops(box, api); return; } api.play('tap'); n++; next(); }); return b; }; fill(box, h('span.count', `${n + 1}/8`), h('div.arrow', { class: flip ? 'p0' : 'p1' }, A[d]), h('div.cross', [0, 1, 2, 3].map(key))); };
+    const next = () => { if (n === 8) { done(now() - t0 + pen); return; } const d = int(0, 3), flip = r() < 0.4, want = flip ? (d + 2) % 4 : d; const key = (k) => { const b = h('button.akey', { class: 'a' + k, 'data-ok': k === want ? 1 : 0, 'aria-label': ['hoch', 'rechts', 'runter', 'links'][k] }, A[k]); b.addEventListener('pointerdown', () => { if (k !== want) { pen += 1500; oops(box, api); return; } api.play('tap'); n++; next(); }); return b; }; fill(box, h('span.count', `${n + 1}/8`), h('div.arrow', { class: flip ? 'flip' : '' }, A[d]), h('div.cross', [0, 1, 2, 3].map(key))); };
     next();
   },
   halten(box, r, done, api) {

@@ -54,7 +54,7 @@ async function pair({ a = 'iPhone 13', b = 'Galaxy S9+' } = {}) {
 const PARTS = {
   async 'Lobby, Vier gewinnt, Ergebnis, Revanche'() {
     const x = await pair(), { A, B } = x;
-    await A.locator('.gcard', { hasText: 'Vier gewinnt' }).tap();
+    await A.locator('.gcard:has([aria-label="Vier gewinnt"])').tap();
     await A.locator('.hub .seg button', { hasText: 'Bombe' }).tap(); await A.getByText('Lea herausfordern').tap();
     await B.locator('.sheet').getByText(/Bombe/).first().waitFor();
     await B.getByText('Lieber etwas anderes').tap();
@@ -64,8 +64,8 @@ const PARTS = {
     await four(); for (const p of [A, B]) await p.getByRole('button', { name: 'Nächster Satz' }).tap(); await x.until('zweiter Satz', async () => (await x.raw()).n === 1);
     assert.notEqual(await x.turn(), first, 'Im zweiten Satz beginnt der andere');
     await wait(300); await x.game(await x.turn(), { c: 6 }); await four();
-    await first.getByText('Du gewinnst!').waitFor();
-    await (first === A ? B : A).getByText(/gewinnt!/).waitFor();
+    await first.getByRole('heading', { name: 'Du gewinnst!' }).waitFor();
+    await (first === A ? B : A).getByRole('heading', { name: /gewinnt!/ }).waitFor();
     assert.equal((await x.room()).score[first === A ? 0 : 1], 1);
     await A.getByRole('button', { name: 'Revanche' }).tap();
     await B.getByText('Revanche annehmen').tap();
@@ -104,11 +104,11 @@ const PARTS = {
   async 'Dritte Person, Gerätewechsel, doppelter Tab, Verlassen'() {
     const x = await pair(), { A, B } = x;
     const C = await x.page('Pixel 5');
-    await x.join(C, 'Max'); await C.getByText('Raum ist voll').waitFor();
+    await x.join(C, 'Max'); await C.getByRole('heading', { name: 'Raum ist voll' }).waitFor();
     assert.equal((await x.room()).players[1].name, 'Lea');
     // Zweiter Tab desselben Geräts übernimmt
     const B2 = await B.context().newPage(); await B2.goto(`${x.url}#${x.code}`); await B2.waitForSelector('.lobby');
-    await B.getByText('Woanders geöffnet').waitFor();
+    await B.getByRole('heading', { name: 'Woanders geöffnet' }).waitFor();
     // Gast verlässt den Raum, ein anderes Gerät übernimmt den Platz
     await B2.getByLabel('Raum verlassen').tap(); await B2.locator('.sheet').getByRole('button', { name: 'Raum verlassen' }).tap();
     await A.getByText('Lea hat den Raum verlassen').waitFor();
@@ -116,7 +116,7 @@ const PARTS = {
     await A.getByText('Max ist da!').waitFor();
     // Falscher Code
     const D = await x.page('Pixel 5'); await D.goto(x.url); await D.getByText('Zu zweit spielen').tap(); await D.getByLabel('Dein Name').fill('<b>x</b>'); await D.getByLabel('Raum-Code').fill('zzzzzz'); await D.getByRole('button', { name: 'Beitreten' }).tap();
-    await D.getByText('Raum noch nicht gefunden').waitFor();
+    await D.getByRole('heading', { name: 'Raum noch nicht gefunden' }).waitFor();
     return x;
   },
   async 'App-Wechsel pausiert die Uhr'() {
@@ -253,7 +253,7 @@ PARTS['Billard, Minigolf, Panzer, Schach, Reversi und Wortjagd per Finger'] = as
   await x.start('chess');
   { const w = await x.turn(), b = w === A ? B : A; const go = async (p, f, t) => { await p.locator(`.csq[aria-label^="${f}"]`).tap(); await p.locator(`.csq[aria-label^="${t}"]`).tap(); await wait(500); };
     await go(w, 'f2', 'f3'); await go(b, 'e7', 'e5'); await go(w, 'g2', 'g4'); await go(b, 'd8', 'h4'); // Narrenmatt
-    await b.getByText('Du gewinnst!').waitFor(); }
+    await b.getByRole('heading', { name: 'Du gewinnst!' }).waitFor(); }
   await x.start('reversi');
   { const p = await x.turn(), n = (await x.s()).n; await p.locator('.rcell.can').first().tap(); await x.until('Stein', async () => (await x.s()).n > n); }
   await x.start('hunt');
@@ -267,7 +267,7 @@ for (const half of [0, 1]) PARTS[`Allein gegen Robo: alle Spiele starten, der Bo
   const errors = [], p = await (await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 })).newPage(); p.setDefaultTimeout(12000);
   p.on('pageerror', (e) => errors.push(e.stack)); let sockets = 0; p.on('websocket', () => sockets++);
   await p.goto(`http://localhost:${PORT}/`); await p.getByText('Allein gegen Robo').tap();
-  const names = await p.locator('.gcard h3').allTextContents(); assert.equal(names.length, Object.keys(GAMES).length);
+  const names = await p.locator('.gcard h3').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label'))); assert.equal(names.length, Object.keys(GAMES).length);
   await p.evaluate(() => { const r = window.__session.room, f = r.act.bind(r); r.act = (q, a, t) => { const ok = f(q, a, t); if (q === 1 && ok && a.t === 'game') window.__bot++; return ok; }; });
   await p.evaluate(() => { window.__session.level = 2; });
   for (const n of names.filter((_, i) => i % 2 === half)) {
@@ -278,6 +278,9 @@ for (const half of [0, 1]) PARTS[`Allein gegen Robo: alle Spiele starten, der Bo
     if (n === 'Zeichnen & Raten') { await p.locator('.guess').waitFor(); await p.waitForFunction(() => { const c = document.querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, 900, 900).data; let k = 0; for (let i = 2; i < d.length; i += 4) if (d[i] < 200) k++; return k > 1500; }); }
     await p.getByLabel('Spiel beenden').tap(); await p.getByRole('button', { name: 'Zur Lobby' }).tap(); await p.waitForSelector('.lobby');
   }
+  // Chat im Übungsmodus: eigene Nachricht und eine Antwort sind zu sehen
+  await p.getByLabel('Reaktion oder Nachricht senden').tap(); await p.locator('.write input').fill('Hallo Robo'); await p.getByLabel('Senden', { exact: true }).tap();
+  await p.locator('.say.own', { hasText: 'Hallo Robo' }).waitFor(); await p.locator('.say:not(.own)', { hasText: 'Robo' }).waitFor(); assert.ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes('Hallo Robo'), 'Nachricht wird nicht gespeichert');
   // Eine Partie bis zur Revanche
   await p.evaluate(() => { const s = window.__session; s.act({ t: 'propose', g: 'connect', o: { wins: 1 } }); }); await p.waitForSelector('.game');
   for (let i = 0; i < 25; i++) { const g = await p.evaluate(() => { const d = window.__session.room.d; return { ph: d.phase, t: d.game.s.r.turn, c: d.game.s.r.b.findIndex((x) => x < 0) }; }); if (g.ph !== 'game') break; if (g.t === 0) await p.getByLabel(`Spalte ${g.c + 1}`).tap(); await wait(400); if (g.t === 1) await p.waitForFunction(() => { const d = window.__session.room.d; return d.phase !== 'game' || d.game.s.r.turn === 0; }); }
@@ -293,7 +296,7 @@ PARTS['Wischen: Lobby und Spielseiten scrollen bis zum Ende'] = async () => {
   const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 180, y }] });
   const down = async (sel, n) => { for (let i = 0; i < n; i++) { await touch('touchStart', 540); for (let y = 500; y >= 200; y -= 60) { await touch('touchMove', y); await wait(16); } await touch('touchEnd'); await wait(350); } await wait(600); const [top, max] = await p.locator(sel).evaluate((e) => [e.scrollTop, e.scrollHeight - e.clientHeight]); assert.ok(max < 5 || top > max - 5, `${sel}: ${top} von ${max}`); };
   await p.goto(`http://localhost:${PORT}/`); await p.getByText('Allein gegen Robo').tap(); await p.waitForSelector('.lobby');
-  await down('.lobby .grid', 8);
+  await down('.lobby .wall', 14);
   const box = await p.locator('.gcard').last().boundingBox(); assert.ok(box.y + box.height <= 664, 'letzte Karte ganz sichtbar');
   for (let i = 0; i < Object.keys(GAMES).length; i += 4) { await p.locator('.gcard').nth(i).tap(); await p.waitForSelector('.hub'); await down('.hubscroll', 5); await p.locator('.hub .round').first().evaluate((e) => e.click()); await p.waitForSelector('.lobby'); }
   return { errors };
@@ -363,7 +366,7 @@ PARTS['Tastatur: Beim Tippen verschiebt sich nichts'] = async () => {
     for (let i = 0; i < n; i++) { await key(L); await key('E'); await key('Weiter'); }
     assert.deepEqual(await A.locator('.slfrow input').evaluateAll((l) => l.map((e) => e.value)), Array(n).fill(`${L}e`)); await A.getByRole('button', { name: 'Stopp!' }).tap(); await x.until('Stopp', async () => (await x.s()).phase !== 'write'); }
   await x.start('draw'); const D = (await x.s()).drawer ? B : A, R = D === A ? B : A; await still(D, ['.game', '.bar', '.under', '.soft'], '.guess input'); await D.locator('.stack .btn').first().tap(); await R.waitForSelector('.guess input'); await still(R, ['.game', '.bar', '.paper', '.soft'], '.guess input');
-  const p = await x.page('Galaxy S9+'); await p.goto(x.url); await p.getByText('Zu zweit spielen').tap(); await still(p, ['.door', '.panel'], '[aria-label="Dein Name"]'); await still(p, ['.door', '.panel'], '.codefield');
+  const p = await x.page('Galaxy S9+'); await p.goto(x.url); await p.getByText('Zu zweit spielen').tap(); await still(p, ['.door', '.ask', '.ways'], '[aria-label="Dein Name"]'); await still(p, ['.door', '.ask', '.ways'], '.codefield');
   return x;
 };
 

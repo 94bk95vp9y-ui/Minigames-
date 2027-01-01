@@ -3,8 +3,8 @@
 import { h, fill, timer, nextButton, softKeys } from '../../ui/kit.js';
 import { I } from '../../ui/icons.js';
 import { store } from '../../room/store.js';
-const PAPER = '#fff8ee';
-const COLORS = ['#2b1d33', '#ff5a4e', '#ff9d2e', '#ffd23f', '#3fb667', '#2f9fe0', '#8a5cf0', '#ff8fc0', '#8a5a3b', '#9aa0a8'];
+const PAPER = '#fffaf0';
+const COLORS = ['#17130e', '#f23c22', '#ff8a2b', '#ffc81e', '#0c8a5b', '#2b55f5', '#7a3ff0', '#ff9fca', '#8a4320', '#9d9a92'];
 const SIZES = [10, 24, 56];
 export default function mount(root, api) {
   const me = api.me, o = 1 - me, them = api.names[o];

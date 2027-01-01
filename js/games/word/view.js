@@ -41,7 +41,7 @@ export default function mount(root, api) {
       if (fresh || !prev || n.phase !== prev.phase || n.round !== prev.round || n.theirs.length !== prev.theirs.length) paint(fresh ? n.mine.length - 1 : -1);
       if (fresh) { // Treffer klingen Kachel für Kachel, gelöste Wörter werden gefeiert
         const at = n.mine.length - 1, last = n.mine[at], cell = (i) => grid.children[at]?.children[i]; let k = 0;
-        last.m.forEach((q, i) => setTimeout(() => { if (q === 2) { api.step(k++); if (cell(i)) api.burst(cell(i), { lv: 1, colors: ['#35cdbd', '#a5fff3'] }); } else api.play(q ? 'tap' : 'tock'); }, 200 + i * 110));
+        last.m.forEach((q, i) => setTimeout(() => { if (q === 2) { api.step(k++); if (cell(i)) api.burst(cell(i), { lv: 1, colors: ['#0c8a5b', '#ffc81e'] }); } else api.play(q ? 'tap' : 'tock'); }, 200 + i * 110));
         if (n.solved[me] && !prev.solved[me]) setTimeout(() => { if (cell(2)) api.hit(cell(Math.floor(n.len / 2)), { lv: at < 2 ? 4 : at < 4 ? 3 : 2, k: 7, text: ['Unglaublich!', 'Genial!', 'Stark!', 'Sehr gut!', 'Geschafft!', 'Puh, knapp!'][at] }); }, 280 + n.len * 110);
       }
       const show = n.phase === 'show';

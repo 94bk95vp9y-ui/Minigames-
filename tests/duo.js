@@ -47,7 +47,7 @@ async function lane(k) {
         await wait(60);
       }
       const w = h.d.result.winner, text = (p) => (w < 0 ? 'Unentschieden!' : w === p ? 'Du gewinnst!' : `${names[w]} gewinnt!`);
-      await A.getByText(text(0), { exact: true }).waitFor(); await B.getByText(text(1), { exact: true }).waitFor(); await wait(700);
+      await A.getByRole('heading', { name: text(0), exact: true }).waitFor(); await B.getByRole('heading', { name: text(1), exact: true }).waitFor(); await wait(700);
       const g = await guest(); assert.deepEqual(g.view.score, h.d.score); assert.equal(JSON.stringify(g.view.result), JSON.stringify(h.d.result)); assert.deepEqual(errors, []); assert.ok(checks > 3);
       await B.getByRole('button', { name: 'Zur Lobby' }).tap(); await Promise.all([A, B].map((p) => p.waitForSelector('.lobby')));
       out.push(true); console.log(`ok   ${id.padEnd(9)} ${String(moves).padStart(3)} Züge, ${String(checks).padStart(4)} Vergleiche, ${((Date.now() - t0) / 1000).toFixed(0)} s, ${w < 0 ? 'unentschieden' : names[w] + ' gewinnt'} (${kinds[0]} erstellt)`);

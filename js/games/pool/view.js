@@ -1,17 +1,15 @@
 import { h, fill, stage2d, COL } from '../../ui/kit.js';
 import { W, H, R, POCKETS, start, step, run, freeSpot } from './physics.js';
-const TINT = ['#fffdf5', '#f6c324', '#2f6fe0', '#e2412f', '#7b46c9', '#f08227', '#23935a', '#8e2a35', '#20202a'];
+const TINT = ['#fff3dc', '#ffc81e', '#2b55f5', '#f23c22', '#7a3ff0', '#ff8a2b', '#00c27a', '#8b1242', '#17130e'], PAPER = '#fff3dc', INK = '#17130e', PI = Math.PI;
 const M = 9; // Rahmenbreite
 export function ball(g, i, x, y, r = R, spin = 0) {
   g.save(); g.translate(x, y);
-  g.fillStyle = '#0005'; g.beginPath(); g.arc(r * 0.28, r * 0.42, r, 0, 7); g.fill();
-  g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = i > 8 ? '#fffdf5' : TINT[i]; g.fill(); g.clip();
+  g.fillStyle = '#17130e66'; g.beginPath(); g.arc(r * 0.24, r * 0.34, r, 0, 7); g.fill();
+  g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = i > 8 ? PAPER : TINT[i]; g.fill(); g.clip();
   g.rotate(spin);
   if (i > 8) { g.fillStyle = TINT[i - 8]; g.fillRect(-r, -r * 0.56, 2 * r, r * 1.12); }
-  if (i) { g.fillStyle = '#fffdf5'; g.beginPath(); g.arc(0, 0, r * 0.5, 0, 7); g.fill(); g.fillStyle = '#1b1222'; g.font = `700 ${r * 0.72}px Fredoka`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i, 0, r * 0.05); }
-  g.rotate(-spin);
-  const s = g.createRadialGradient(-r * 0.35, -r * 0.45, 0, 0, 0, r * 1.05); s.addColorStop(0, '#fffc'); s.addColorStop(0.28, '#fff2'); s.addColorStop(0.7, '#0000'); s.addColorStop(1, '#0007');
-  g.fillStyle = s; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore();
+  if (i) { g.fillStyle = PAPER; g.beginPath(); g.arc(0, 0, r * 0.54, 0, 7); g.fill(); g.fillStyle = INK; g.font = `850 condensed ${r * 0.82}px Anybody`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i, 0, r * 0.1); }
+  g.restore();
 }
 export default function mount(root, api) {
   const me = api.me, o = 1 - me;
@@ -33,13 +31,11 @@ export default function mount(root, api) {
     return { x: x + dx * t, y: y + dy * t, hit };
   }
   function table(g) {
-    const wood = g.createLinearGradient(-M, 0, W + M, 0); wood.addColorStop(0, '#7a4526'); wood.addColorStop(0.5, '#9c5c34'); wood.addColorStop(1, '#6b3a1f');
-    g.fillStyle = wood; g.beginPath(); g.roundRect(-M, -M, W + 2 * M, H + 2 * M, 8); g.fill();
-    g.fillStyle = '#0d5a43'; g.beginPath(); g.roundRect(-3.6, -3.6, W + 7.2, H + 7.2, 3); g.fill();
-    const felt = g.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, 130); felt.addColorStop(0, '#23936c'); felt.addColorStop(1, '#136048'); g.fillStyle = felt; g.fillRect(0, 0, W, H);
-    g.strokeStyle = '#ffffff24'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(0, 150); g.lineTo(W, 150); g.stroke(); g.beginPath(); g.arc(W / 2, 150, 14, 0, Math.PI); g.stroke(); g.fillStyle = '#ffffff40'; g.beginPath(); g.arc(W / 2, 56, 0.9, 0, 7); g.fill();
-    for (const [x, y, r] of POCKETS) { g.fillStyle = '#c9a15a'; g.beginPath(); g.arc(x, y, r + 0.9, 0, 7); g.fill(); const p = g.createRadialGradient(x, y, r * 0.3, x, y, r); p.addColorStop(0, '#000'); p.addColorStop(1, '#15120f'); g.fillStyle = p; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
-    g.fillStyle = '#ffe9b8'; for (let k = 1; k < 8; k++) if (k !== 4) for (const x of [-6.3, W + 6.3]) { g.beginPath(); g.arc(x, k * 25, 0.75, 0, 7); g.fill(); } for (let k = 1; k < 4; k++) for (const y of [-6.3, H + 6.3]) { g.beginPath(); g.arc(k * 25, y, 0.75, 0, 7); g.fill(); }
+    g.fillStyle = INK; g.fillRect(-M, -M, W + 2 * M, H + 2 * M);
+    g.fillStyle = '#0b4435'; g.fillRect(-3.6, -3.6, W + 7.2, H + 7.2); g.fillStyle = '#17a871'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#fff3dc66'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(0, 150); g.lineTo(W, 150); g.stroke(); g.beginPath(); g.arc(W / 2, 150, 14, 0, PI); g.stroke(); g.fillStyle = '#fff3dc'; g.beginPath(); g.arc(W / 2, 56, 0.9, 0, 7); g.fill();
+    g.fillStyle = INK; for (const [x, y, r] of POCKETS) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+    g.fillStyle = '#ffc81e'; for (let k = 1; k < 8; k++) if (k !== 4) for (const x of [-6.3, W + 6.3]) { g.beginPath(); g.arc(x, k * 25, 0.9, 0, 7); g.fill(); } for (let k = 1; k < 4; k++) for (const y of [-6.3, H + 6.3]) { g.beginPath(); g.arc(k * 25, y, 0.9, 0, 7); g.fill(); }
   }
   function line(g, b, dir, col, pull) {
     const t = trace(b, dir), [x, y] = b[0];
@@ -49,11 +45,10 @@ export default function mount(root, api) {
       const q = b[t.hit], nx = (q[0] - t.x) / (2 * R), ny = (q[1] - t.y) / (2 * R), k = dir[0] * nx + dir[1] * ny, tx = dir[0] - k * nx, ty = dir[1] - k * ny;
       g.lineWidth = 0.9; g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[0] + nx * (5 + 16 * k), q[1] + ny * (5 + 16 * k)); g.stroke();
       g.lineWidth = 0.5; g.beginPath(); g.moveTo(t.x, t.y); g.lineTo(t.x + tx * 14, t.y + ty * 14); g.stroke();
-      if (v.turn === me && !v.aims.includes(t.hit)) { g.strokeStyle = '#ff5a5a'; g.lineWidth = 1; g.beginPath(); g.moveTo(q[0] - 2, q[1] - 2); g.lineTo(q[0] + 2, q[1] + 2); g.moveTo(q[0] + 2, q[1] - 2); g.lineTo(q[0] - 2, q[1] + 2); g.stroke(); }
+      if (v.turn === me && !v.aims.includes(t.hit)) { g.strokeStyle = '#17130e'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(q[0] - 2, q[1] - 2); g.lineTo(q[0] + 2, q[1] + 2); g.moveTo(q[0] + 2, q[1] - 2); g.lineTo(q[0] - 2, q[1] + 2); g.stroke(); }
     }
-    const a = 4 + pull * 0.16; g.save(); g.translate(x, y); g.rotate(Math.atan2(dir[1], dir[0])); g.fillStyle = '#0004'; g.fillRect(-a - 78, 0.8, 78, 1.8);
-    const c = g.createLinearGradient(-a - 78, 0, -a, 0); c.addColorStop(0, '#3a1f14'); c.addColorStop(0.45, '#7c3f22'); c.addColorStop(0.5, '#e8c48b'); c.addColorStop(1, '#f7e3bd');
-    g.fillStyle = c; g.beginPath(); g.moveTo(-a - 78, -1.3); g.lineTo(-a, -0.6); g.lineTo(-a, 0.6); g.lineTo(-a - 78, 1.3); g.fill(); g.fillStyle = '#3d8fe0'; g.fillRect(-a - 0.4, -0.6, 0.9, 1.2); g.restore();
+    const a = 4 + pull * 0.16; g.save(); g.translate(x, y); g.rotate(Math.atan2(dir[1], dir[0])); const stick = (x0, x1, c) => { const w = (x) => 0.7 + (-x - a) / 78 * 0.9; g.fillStyle = c; g.beginPath(); g.moveTo(x0, -w(x0)); g.lineTo(x1, -w(x1)); g.lineTo(x1, w(x1)); g.lineTo(x0, w(x0)); g.fill(); };
+    stick(-a - 78, -a - 42, '#8a4320'); stick(-a - 42, -a - 3, '#ffc81e'); stick(-a - 3, -a, PAPER); g.restore();
   }
   function paint(g) {
     g.translate(M, M); table(g);
@@ -66,10 +61,10 @@ export default function mount(root, api) {
     }
     falls = falls.filter((f) => { const k = (performance.now() - f.t) / 220; if (k > 1) return false; const p = POCKETS[f.k]; g.globalAlpha = 1 - k; ball(g, f.i, p[0], p[1], R * (1 - k * 0.6)); g.globalAlpha = 1; return true; });
     const b = sim ? sim.b.map((q) => q && [q.x, q.y]) : balls();
-    if (!sim && v.turn !== null) for (const i of v.aims) if (b[i] && v.turn === me && v.aims.length < 8) { g.strokeStyle = '#fff7'; g.lineWidth = 0.5; g.beginPath(); g.arc(b[i][0], b[i][1], R + 1 + Math.sin(performance.now() / 260) * 0.35, 0, 7); g.stroke(); }
-    if (mine()) line(g, b, aim, '#ffffffd0', power); else if (!sim && theirs && v.turn === o && theirs.n === v.n) { if (theirs.at) b[0] = theirs.at; line(g, b, theirs.d, COL[o], theirs.p); }
+    if (!sim && v.turn !== null) for (const i of v.aims) if (b[i] && v.turn === me && v.aims.length < 8) { g.strokeStyle = '#fff3dccc'; g.lineWidth = 0.5; g.beginPath(); g.arc(b[i][0], b[i][1], R + 1 + Math.sin(performance.now() / 260) * 0.35, 0, 7); g.stroke(); }
+    if (mine()) line(g, b, aim, '#fff3dc', power); else if (!sim && theirs && v.turn === o && theirs.n === v.n) { if (theirs.at) b[0] = theirs.at; line(g, b, theirs.d, COL[o], theirs.p); }
     b.forEach((q, i) => { if (q) ball(g, i, q[0], q[1], R, rot[i] || 0); });
-    if (mine() && v.hand && b[0]) { g.strokeStyle = '#ffc65c'; g.lineWidth = 0.7; g.setLineDash([1.6, 1.2]); g.beginPath(); g.arc(b[0][0], b[0][1], R + 2.4, performance.now() / 700, performance.now() / 700 + 6.28); g.stroke(); g.setLineDash([]); }
+    if (mine() && v.hand && b[0]) { g.strokeStyle = '#ffc81e'; g.lineWidth = 0.7; g.setLineDash([1.6, 1.2]); g.beginPath(); g.arc(b[0][0], b[0][1], R + 2.4, performance.now() / 700, performance.now() / 700 + 6.28); g.stroke(); g.setLineDash([]); }
   }
   const tell = (force) => { const n = Date.now(); if (!force && n - sentAim < 160) return; sentAim = n; api.fx({ n: v.n, d: aim, p: power, at: v.hand ? balls()[0] : null }); };
   el.addEventListener('pointerdown', (e) => {

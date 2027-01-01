@@ -15,7 +15,7 @@ export default function mount(root, api) {
       v = n; const e = n.ev;
       cols.forEach((c, i) => c.classList.toggle('locked', n.block?.c === i)); items();
       if (prev && e && e.n !== prev.ev?.n) {
-        if (e.k === 'block') { api.play('bad'); if (n.turn === me) api.toast('Diese Spalte ist für dich gesperrt!'); if (e.p !== me && n.turn === 1 - me) return 'Sperre gesetzt. Jetzt noch dein Zug'; return 'Sperre gesetzt, jetzt noch der Zug'; }
+        if (e.k === 'block') { api.play('bad'); if (n.turn === me) api.toast('Diese Spalte ist für dich gesperrt!'); if (e.p !== me && n.turn === 1 - me) return 'Jetzt noch dein Zug'; return 'Jetzt noch dein Zug'; }
         busy = performance.now() + 900; api.play('drop'); const r = Math.floor(e.at / 7), c = e.at % 7;
         fx.append(h('span.bombdrop', { style: { left: `${c / 7 * 100}%`, top: `${r / 6 * 100}%`, '--r': r + 1 } }, '✹'));
         setTimeout(() => { fill(fx, h('span.blast', { style: { left: `${(c + 0.5) / 7 * 100}%`, top: `${(r + 0.5) / 6 * 100}%` } })); api.play('boom'); api.buzz(80); if (v === n) paint(false); setTimeout(() => fill(fx), 600); }, 420); return;

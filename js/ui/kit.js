@@ -51,4 +51,4 @@ export function stage2d(w, ht, draw) {
   el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   return { el, g, paint, loop, stop() { dead = true; cancelAnimationFrame(id); ro.disconnect(); }, px(x, y) { const b = el.getBoundingClientRect(); return [b.left + x / w * b.width, b.top + y / ht * b.height]; }, at(e) { const b = el.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * w, (e.clientY - b.top) / b.height * ht]; } };
 }
-export const COL = ['#ff7b67', '#35cdbd'];
+export const COL = ['#f23c22', '#2b55f5'], DARK = ['#b5260f', '#1733ad']; // Rot und Blau: nur für die Spieler

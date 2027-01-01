@@ -10,7 +10,7 @@ Private Minispiele-Seite für zwei Personen, jede am eigenen Handy. Statische We
 
 Jedes Spiel hat eine eigene Seite mit Einstellungen, Duell-Stand und Rekord. Rekorde liegen nur im Browser des jeweiligen Handys.
 
-Über den Smiley-Knopf lassen sich Reaktionen und kurze Nachrichten schicken. Nachrichten poppen auf und werden nirgends gespeichert. In den Einstellungen lässt sich der Chat ausschalten.
+Über den Sprechblasen-Knopf lassen sich Reaktionen und kurze Nachrichten schicken. Nachrichten poppen auf und werden nirgends gespeichert. Gegen Robo geht das auch, er schickt zur Ansicht eine kurze Antwort. In den Einstellungen lässt sich der Chat ausschalten.
 
 ## Online stellen
 
@@ -34,6 +34,7 @@ Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`)
 | `js/net/` | Verbindung und Verschlüsselung |
 | `js/room/` | Raum, Punktestand, Wiederverbinden, Übungsmodus |
 | `js/main.js`, `js/ui/` | Start, Lobby, Ergebnis, Bausteine |
+| `js/ui/art.js`, `DESIGN.md` | Plakate und Farben der Spiele, Regeln der Gestaltung |
 | `js/games/<spiel>/rules.js` | Regeln (ohne Oberfläche, laufen beim Ersteller) |
 | `js/games/<spiel>/view.js` | Darstellung |
 
@@ -75,4 +76,4 @@ node tests/server.js     # lokal ausprobieren
 
 Wörterbuch (`js/games/dict.js`): Auszug aus dem npm-Paket `all-the-german-words` (MIT), nach Häufigkeit gefiltert mit den Listen aus `hermitdave/FrequencyWords`.
 
-Schriften: Fredoka und Nunito, SIL Open Font License (siehe `fonts/`).
+Schriften: Anybody und Familjen Grotesk, SIL Open Font License (siehe `fonts/`).

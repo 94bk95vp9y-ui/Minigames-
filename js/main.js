@@ -1,6 +1,8 @@
 // Oberfläche außerhalb der Spiele: Start, Warteraum, Lobby, Ergebnis, Verbindungsanzeige.
 import { h, fill, pc } from './ui/dom.js';
-import { I, DUO } from './ui/icons.js';
+import { I } from './ui/icons.js';
+import { ART, TITLE, tone } from './ui/art.js';
+import { line, poster, width, LO, HI } from './ui/type.js';
 import { play, buzz, sound, setSound } from './ui/sound.js';
 import { store } from './room/store.js';
 import { HostSession, GuestSession } from './room/session.js';
@@ -17,6 +19,7 @@ const app = $('app'), layer = $('layer');
 const me = { id: store.get('id') || crypto.randomUUID(), name: store.get('name') || '' };
 store.set('id', me.id);
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let session = null, view = null, link = null, screen = null, game = null, resultAt = 0, wake = null, prize = null, shownWin = -1;
 
 // ---------- Größe ----------
@@ -40,7 +43,8 @@ document.addEventListener('gesturestart', (e) => e.preventDefault()); // kein Zo
 // ---------- Kleine Helfer ----------
 let toastTimer;
 function toast(text, ms = 2600) { const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms); }
-const duo = (cls) => h('div.duo', { class: cls, svg: DUO });
+const nameOf = (tag, id, k, big) => poster(tag, META[id].name, TITLE[id] || [META[id].name], k, big);
+const share2 = (a, b) => String(Math.round(100 * Math.min(0.66, Math.max(0.34, 0.5 + (a - b) / (a + b + 5) * 0.5)))); // Breite der eigenen Hälfte
 const other = () => view?.players[1 - view.me]?.name || 'dein Gegenüber';
 const inviteUrl = () => { const u = new URL(location.href); u.hash = session.code; return u.href; };
 
@@ -53,12 +57,12 @@ function setScreen(name, build) {
 
 // Blätter: je Schlüssel genau eines offen, wird nur bei neuem Inhalt neu gebaut.
 let sheetKey = null;
-function sheet(key, build, { soft, dismiss } = {}) {
+function sheet(key, build, { soft, dismiss, cls = '' } = {}) {
   if (key === sheetKey) return;
   sheetKey = key;
   if (!key) { layer.replaceChildren(); return; }
   document.activeElement?.blur?.();
-  const open = layer.firstChild, veil = h('div.veil', { class: `${soft ? 'soft' : ''}${open ? ' still' : ''}`, onclick: (e) => { if (e.target === veil && dismiss) dismiss(); } }, h('div.sheet', { role: 'dialog', 'aria-modal': 'true' }, build()));
+  const open = layer.firstChild, veil = h('div.veil', { class: `${soft ? 'soft' : ''}${open ? ' still' : ''}`, onclick: (e) => { if (e.target === veil && dismiss) dismiss(); } }, h('div.sheet.tone', { class: cls || 'paper-tone', role: 'dialog', 'aria-modal': 'true' }, build()));
   layer.replaceChildren(veil);
 }
 
@@ -73,25 +77,46 @@ function settings() {
     row('Chat', 'Kurze Nachrichten, werden nicht gespeichert', chatOn, (on) => { chatOn = on; store.set('chat', on); if (!on) document.querySelectorAll('.say').forEach((e) => e.remove()); }),
     h('button.btn.main', { onclick: close }, 'Fertig')], { dismiss: close });
 }
-// Plätze der Spielsteine: links %, oben %, Drehung. Obere Hälfte koralle, untere türkis.
-const SPOTS = [[13, 17, -12], [37, 11, 8], [62, 16, -6], [88, 27, 12], [18, 37, 9], [52, 29, -10], [44, 73, 9], [89, 63, -9], [12, 73, 10], [36, 89, -8], [62, 88, 7], [86, 87, -12]];
-const shift = Math.floor(Math.random() * LIST.length); // bei jedem Besuch andere Spielsteine
+// Die Buchstaben teilen sich je eine Zeile und drücken sich gegenseitig zur Seite. Antippen schiebt.
+const ROWS = [['R', 'E', 50], ['V', 'AN', 34], ['CH', 'E!', 59]];
+function pushing() {
+  const rows = ROWS.map(([a, b, home], i) => {
+    const side = (t, p, d) => { const g = h('b', t), el = h('button', { class: p, tabIndex: -1, 'aria-hidden': 'true', onclick: () => { row.v += d * 190; play('drop'); buzz(10); wake(); } }, g); return { el, g, t, w0: width(t, LO), w1: width(t, HI) }; };
+    const row = { x: i % 2 ? 96 : 4, v: 0, home, cells: [side(a, i % 2 ? 'p1' : 'p0', 1), side(b, i === 2 ? 's' : i % 2 ? 'p0' : 'p1', -1)] };
+    row.el = h('div', { style: { '--x': row.x } }, row.cells.map((c) => c.el));
+    return row;
+  });
+  let id = 0, last = 0, size = null, idle = 0;
+  const draw = (row) => {
+    row.el.style.setProperty('--x', row.x.toFixed(2));
+    row.cells.forEach((c, k) => {
+      const full = size.w * (k ? 100 - row.x : row.x) / 100 - 14, fs = row.h / 0.76, em = Math.max(0.05, full / fs), q = (em - c.w0) / (c.w1 - c.w0), st = Math.max(0, Math.min(1, q)), real = c.w0 + (c.w1 - c.w0) * st;
+      c.g.style.fontSize = `${fs.toFixed(1)}px`; c.g.style.fontStretch = `${(50 + st * 100).toFixed(1)}%`; c.g.style.transform = `scaleX(${Math.min(1.5, em / real).toFixed(3)})`;
+    });
+  };
+  const measure = () => { if (!rows[0].el.isConnected) return false; size = { w: rows[0].el.clientWidth }; rows.forEach((r) => { const s = getComputedStyle(r.el); r.h = r.el.clientHeight - parseFloat(s.paddingTop); }); return size.w > 0; };
+  const go = (now) => {
+    if (!rows[0].el.isConnected) { id = 0; return; }
+    const dt = Math.min(0.032, (now - last) / 1000); last = now; let busy = false;
+    for (const r of rows) { r.v += (r.home - r.x) * 120 * dt; r.v *= Math.exp(-7 * dt); r.x = Math.max(14, Math.min(86, r.x + r.v * dt)); if (Math.abs(r.v) > 0.4 || Math.abs(r.home - r.x) > 0.1) busy = true; draw(r); }
+    id = busy ? requestAnimationFrame(go) : 0;
+  };
+  function wake() { if (!id && (size || measure())) { last = performance.now(); id = requestAnimationFrame(go); } }
+  const ro = new ResizeObserver(() => { if (measure()) { rows.forEach(draw); wake(); } });
+  const el = h('div.push', { role: 'img', 'aria-label': 'Revanche!' }, rows.map((r) => r.el)); ro.observe(el);
+  clearInterval(pushing.id); pushing.id = setInterval(() => { if (!el.isConnected) { clearInterval(pushing.id); ro.disconnect(); return; } if (document.hidden || calm.matches) return; const r = rows[idle++ % 3]; r.v += (Math.random() < 0.5 ? -1 : 1) * 90; wake(); }, 2600);
+  return el;
+}
+const go2 = (text) => [h('span', text), h('i', { svg: I.go })];
 function title() {
   sheet(null);
   const last = store.get('last');
-  const tiles = SPOTS.map(([x, y, r], i) => {
-    const id = LIST[(i * 7 + shift) % LIST.length];
-    const t = h('button.tile', { tabIndex: -1, 'aria-hidden': 'true', style: { left: `${x}%`, top: `${y}%`, '--r': `${r}deg`, '--i': i }, onclick: () => { play('drop'); buzz(10); t.classList.remove('hop'); void t.offsetWidth; t.classList.add('hop'); } }, h('span', { svg: META[id].icon }));
-    return t;
-  });
   screen = null;
-  setScreen('title', () => ({
-    el: h('section.title', h('div.splash', h('div.half.a'), h('div.half.b'), tiles, h('div.logo', h('h1', 'Revanche!'), h('p', `${LIST.length} Spiele. Ein Duell.`)), gear()),
-      h('div.stack.menu',
-        last && h('button.btn.main', { onclick: () => (me.name ? enter(last.code) : lobbyDoor()) }, last.with ? `Weiter gegen ${last.with}` : 'Letzten Raum öffnen'),
-        h('button.btn', { class: last ? '' : 'main', onclick: () => { play('tap'); lobbyDoor(); } }, last ? 'Neuer Raum' : 'Zu zweit spielen'),
-        h('button.btn', { class: 'line', onclick: solo }, 'Allein gegen Robo'))),
-  }));
+  setScreen('title', () => ({ el: h('section.screen.title', pushing(), h('div.gearbox', gear()),
+    h('div.menu',
+      last && h('button.btn.main', { onclick: () => (me.name ? enter(last.code) : lobbyDoor()) }, go2(last.with ? `Weiter gegen ${last.with}` : 'Letzten Raum öffnen')),
+      h('button.btn', { class: last ? '' : 'main', onclick: () => { play('tap'); lobbyDoor(); } }, go2(last ? 'Neuer Raum' : 'Zu zweit spielen')),
+      h('button.btn', { onclick: solo }, go2('Allein gegen Robo')))) }));
 }
 
 // ---------- Name, Raum erstellen oder beitreten ----------
@@ -113,14 +138,14 @@ function lobbyDoor(invite = '') {
     enter(c);
   };
   for (const f of [name, code]) f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { f.blur(); if (f === code || invite) join(); } });
-  const joinBox = h('div.joinrow', code, h('button.btn', { class: invite ? 'main' : '', onclick: join }, 'Beitreten'));
+  const joinBox = h('div.joinrow', code, h('button.btn.main', { onclick: join }, 'Beitreten'));
   screen = null;
   setScreen('door', () => ({
-    el: h('section.screen.door', h('div.topline', h('button.round', { 'aria-label': 'Zurück', svg: I.back, onclick: () => { clearHash(); title(); } }), h('span.brand', 'Revanche!'), gear()),
-      h('div.doorbody.scroll', h('div.panel', h('h2', invite ? 'Du wurdest herausgefordert!' : 'Wer spielt?'), name),
-        invite ? h('div.panel', joinBox) : [
-          h('div.panel', { class: 'p1' }, h('h2', 'Schon eingeladen?'), joinBox),
-          h('div.panel', { class: 'p0' }, h('h2', 'Neuer Raum'), h('p', 'Du bekommst einen Link zum Verschicken.'), h('button.btn.main', { onclick: () => { if (named()) enter(newCode(), true); } }, 'Raum erstellen'))])),
+    el: h('section.screen.door', h('div.topline', h('button.round', { 'aria-label': 'Zurück', svg: I.back, onclick: () => { clearHash(); title(); } }), gear()),
+      h('div.ask', poster('h1', 'Wer bist du?', ['Wer bist du?'], 0.13), name),
+      h('div.ways', invite ? h('div.way.p1', poster('h2', 'Du wurdest herausgefordert!', ['Du wurdest', 'herausgefordert!'], 0.13), joinBox) : [
+        h('div.way.p1', poster('h2', 'Schon eingeladen?', ['Schon eingeladen?'], 0.14), joinBox), // oben, damit die Handy-Tastatur das Feld nicht verdeckt
+        h('div.way.p0', poster('h2', 'Neuer Raum', ['Neuer Raum'], 0.14), h('p', 'Du bekommst einen Link zum Verschicken.'), h('button.btn.main', { onclick: () => { if (named()) enter(newCode(), true); } }, 'Raum erstellen'))])),
   }));
 }
 
@@ -168,9 +193,9 @@ function onProblem(p) {
     version: ['Neue Version verfügbar', 'Bitte ladet beide die Seite neu, damit ihr dieselbe Version habt.'],
     duplicate: ['Woanders geöffnet', 'Der Raum läuft gerade in einem anderen Tab auf diesem Handy.'],
   }[p];
-  setScreen('problem', () => ({ el: h('section.screen', h('div.waiting', duo('apart'), h('h2', T[0]), h('p.hint', T[1])), h('div.stack',
-    h('button.btn.main', { onclick: () => (p === 'full' ? enter(code) : location.reload()) }, p === 'full' ? 'Nochmal versuchen' : p === 'version' ? 'Neu laden' : 'Hier weiterspielen'),
-    h('button.btn.quiet', { onclick: () => { clearHash(); title(); } }, 'Zur Startseite'))) }));
+  setScreen('problem', () => ({ el: h('section.screen.wait2', h('div.half.miss.p0', poster('h2', T[0], T[0].split(' ').reduce((a, w) => (a.length && (a.at(-1) + w).length < 11 ? [...a.slice(0, -1), a.at(-1) + ' ' + w] : [...a, w]), []), 0.17), h('p.hint', T[1])), h('div.acts2',
+    h('button.btn.main.wide', { onclick: () => (p === 'full' ? enter(code) : location.reload()) }, p === 'full' ? 'Nochmal versuchen' : p === 'version' ? 'Neu laden' : 'Hier weiterspielen'),
+    h('button.btn.wide', { onclick: () => { clearHash(); title(); } }, 'Zur Startseite'))) }));
   sheet(null);
 }
 
@@ -213,24 +238,20 @@ function render() {
   if (session) renderSheets();
 }
 
+// Oben steht, wer schon da ist, unten fehlt noch jemand.
+const lines = (t) => t.split('|');
+const halves = (meP, top, body, acts) => h('section.screen.wait2', h('div.topline', h('button.round', { 'aria-label': 'Abbrechen', svg: I.close, onclick: leave }), gear()), h('div.half.here', { class: pc(meP) }, top), h('div.half.miss', { class: pc(1 - meP) }, body), h('div.acts2', acts));
+const codeLine = () => h('div.code', { 'aria-label': `Raum-Code ${[...session.code].join(' ')}` }, line(session.code, 0.27, 1.05));
 function renderConnecting() {
-  const s = setScreen('connecting', () => {
-    const title = h('h2'), text = h('p.hint');
-    return { title, text, el: h('section.screen', h('div.waiting', duo('wait'), title, h('div.code', session.code), text), h('div.stack', h('button.btn', { onclick: () => session.reconnect() }, 'Neu verbinden'), h('button.btn.quiet', { onclick: leave }, 'Abbrechen'))) };
-  });
+  const s = setScreen('connecting', () => { const title = h('h2'), text = h('p.hint'); return { title, text, el: halves(1, line(me.name, 0.2), [title, codeLine(), text], [h('button.btn.main', { onclick: () => session.reconnect() }, 'Neu verbinden'), h('button.btn', { onclick: leave }, 'Abbrechen')]) }; });
   const late = link?.ago > 9000;
-  s.title.textContent = link?.self === 'offline' ? 'Keine Verbindung' : late ? 'Raum noch nicht gefunden' : 'Verbinde';
+  s.title.textContent = link?.self === 'offline' ? 'Keine Verbindung' : late ? 'Raum noch nicht gefunden' : 'Wir suchen den Raum';
   s.title.classList.toggle('dots', !late);
   s.text.textContent = link?.self === 'offline' ? 'Prüfe WLAN oder mobile Daten. Wir versuchen es weiter.'
-    : late ? 'Stimmt der Code? Die andere Person muss die Seite offen haben. Wir suchen weiter.' : 'Einen Moment, wir suchen den Raum.';
+    : late ? 'Stimmt der Code? Die andere Person muss die Seite offen haben. Wir suchen weiter.' : 'Einen Moment noch.';
 }
-
 function renderInvite() {
-  const s = setScreen('invite', () => {
-    const text = h('p.hint');
-    return { text, el: h('section.screen', h('div.waiting', duo('wait'), h('h2', 'Lade jemanden ein'), h('div.code', { 'aria-label': `Raum-Code ${[...session.code].join(' ')}` }, session.code), text),
-      h('div.stack', h('button.btn.main', { onclick: share }, h('span', { svg: I.share }), 'Link teilen'), h('button.btn', { onclick: copy }, h('span', { svg: I.copy }), 'Link kopieren'), h('button.btn.quiet', { onclick: leave }, 'Abbrechen'))) };
-  });
+  const s = setScreen('invite', () => { const text = h('p.hint'); return { text, el: halves(0, line(me.name, 0.2), [h('h2', 'Wer traut sich?'), codeLine(), text], [h('button.btn.main.wide', { onclick: share }, h('span', { svg: I.share }), 'Link teilen'), h('button.btn', { onclick: copy }, 'Link kopieren'), h('button.btn', { onclick: leave }, 'Abbrechen')]) }; });
   s.text.textContent = link?.self === 'offline' ? 'Gerade keine Verbindung zum Internet. Wir versuchen es weiter.'
     : link?.self === 'connecting' ? 'Raum wird geöffnet …' : 'Teile den Link und komm dann hierher zurück. Sobald ihr beide da seid, geht es los.';
 }
@@ -241,12 +262,47 @@ function linkText() {
   return { shaky: 'Verbindung wackelt …', away: `${other()} ist kurz weg`, offline: `${other()} ist gerade nicht da`, left: `${other()} hat den Raum verlassen`, none: `Warte auf ${other()} …`, online: '' }[link.peer];
 }
 
-// ---------- Lobby ----------
-const look = (id) => { const [a, b, c] = META[id].look; return { '--g1': a, '--g2': b, '--ga': c }; };
+// ---------- Lobby: die Plakatwand ----------
 let lobbyTop = 0;
 function strength() { // Spielstärke von Robo
-  const T = ['Robo: leicht', 'Robo: mittel', 'Robo: schwer'], b = h('button.pill', { onclick: () => { session.level = (session.level + 1) % 3; store.set('robo', session.level); b.textContent = T[session.level]; play('tap'); } }, T[session.level]);
+  const T = ['leicht', 'mittel', 'schwer'], b = h('button.pill', { 'aria-label': 'Spielstärke von Robo', onclick: () => { session.level = (session.level + 1) % 3; store.set('robo', session.level); b.textContent = T[session.level]; play('tap'); } }, T[session.level]);
   return b;
+}
+// Muster der Wand: w = ganze Breite, t = hoch, s = quer. Links und rechts versetzt wie geklebt.
+function pattern(n) { const out = n % 2 ? ['w'] : []; for (let k = n - out.length; k > 0;) { if (k >= 4) { out.push('t', 's', 't', 's'); k -= 4; } else { out.push('t', 't'); k -= 2; } } return out; }
+// Zweizeilige Titel brauchen Höhe: Sie bekommen zuerst die hohen Plätze.
+function arrange(ids) {
+  const two = ids.filter((id) => TITLE[id]?.length > 1), one = ids.filter((id) => !two.includes(id));
+  return pattern(ids.length).map((size) => [(size === 's' ? one.shift() || two.shift() : two.shift() || one.shift()), size]);
+}
+function card(id, size) {
+  const tally = h('span.tally'), el = h('button.gcard.tone', { class: size + (TITLE[id]?.length > 1 ? ' two' : ''), style: tone(id), onclick: () => detail(id, el) }, nameOf('h3', id, size === 'w' ? 0.2 : 0.17, 1.25), h('span.ico', { svg: ART[id] }), tally);
+  return { el, tally };
+}
+function renderLobby() {
+  closeGame();
+  if (picked) { hub(picked); return; }
+  const s = setScreen('lobby', () => {
+    const head = h('div.versus'), state = h('div.linkline'), tallies = {}, tabs = {}, parts = {};
+    const wall = h('div.wall.scroll', Object.entries(CATS).map(([c, name]) => {
+      const ids = arrange(LIST.filter((id) => META[id].cat === c));
+      return parts[c] = h('section', poster('h2.cat', name, [name], 0.13, 1.4), ids.map(([id, size]) => { const k = card(id, size); tallies[id] = k.tally; return k.el; }));
+    }), h('section', h('button.gcard.w.lucky.tone', { onclick: () => detail(LIST[Math.floor(Math.random() * LIST.length)]) }, session.solo ? 'Such eins für mich aus' : 'Such eins für uns aus', h('span', { svg: I.dice }))));
+    const mark = () => { let now = null; for (const c of Object.keys(CATS)) if (!now || parts[c].offsetTop <= wall.scrollTop + 60) now = c; for (const c of Object.keys(CATS)) tabs[c].classList.toggle('on', c === now); };
+    let busy = false;
+    wall.addEventListener('scroll', () => { if (busy) return; busy = true; requestAnimationFrame(() => { busy = false; lobbyTop = wall.scrollTop; mark(); }); }, { passive: true });
+    const bar = h('div.tabs', Object.entries(CATS).map(([c, name]) => tabs[c] = h('button', { onclick: () => { play('tap'); wall.scrollTo({ top: parts[c].offsetTop, behavior: calm.matches ? 'auto' : 'smooth' }); } }, name)));
+    requestAnimationFrame(() => { wall.scrollTop = lobbyTop; mark(); });
+    return { head, state, tallies, el: h('section.screen.lobby', h('div.topline', h('button.round', { 'aria-label': 'Raum verlassen', svg: I.close, onclick: askLeave }), session.solo && strength(), h('div.pair', talkButton(), gear())), head, state, bar, wall) };
+  });
+  const m = view.me, o = 1 - m, ok = session.solo || (link?.peer === 'online' && link.self === 'online');
+  const key = JSON.stringify([view.players, view.score, ok]);
+  if (s.key !== key) {
+    s.key = key; const big = (p) => h('div', { class: `${pc(p)}${p === o && !ok ? ' off' : ''}`, style: { '--sh': share2(view.score[p], view.score[1 - p]) } }, h('div.who', view.players[p].name), h('div.score', { style: { '--st': `${70 + Number(share2(view.score[p], view.score[1 - p])) * 0.9}%` } }, view.score[p]));
+    fill(s.head, big(m), big(o));
+  }
+  const text = linkText(); if (s.text !== text) { s.text = text; fill(s.state, text, text && link?.self === 'online' && ['offline', 'left', 'none'].includes(link?.peer) && h('button.btn', { onclick: share }, 'Link schicken')); }
+  for (const id of LIST) { const t = view.tally[id], k = t && t[0] + t[1] ? `${t[m]}:${t[o]}` : ''; if (s.tallies[id].dataset.k !== k) { s.tallies[id].dataset.k = k; fill(s.tallies[id], k && [h('i', { class: pc(m) }, t[m]), h('i', { class: pc(o) }, t[o])]); } }
 }
 
 // ---------- Eigene Seite jedes Spiels ----------
@@ -257,41 +313,32 @@ function hub(id) {
   const go = () => {
     if (link?.peer !== 'online' && link?.peer !== 'shaky') { toast(linkText() || 'Keine Verbindung'); return; }
     play('good'); session.act({ t: 'propose', g: id, o: opt });
-    if (!session.solo) { sheet('sent', () => [h('span.ico', { svg: mt.icon }), h('h2', `${mt.name}?`), h('p.hint.dots', `Warte auf ${other()}`)]); }
+    if (!session.solo) { sheet('sent', () => [mini(id), h('h2', `${mt.name}?`), h('p.hint.dots', `Warte auf ${other()}`)]); }
   };
-  setScreen('hub:' + id, () => ({ el: h('section.hub', { class: 'g-' + id, style: look(id) },
+  const won = (p, name) => h('div', { class: pc(p), style: { '--sh': share2(t[p], t[1 - p]) } }, h('small', name), h('b', t[p]));
+  setScreen('hub:' + id, () => ({ el: h('section.hub.tone', { class: 'g-' + id, style: tone(id) },
+    h('div.topline', h('button.round', { 'aria-label': 'Zurück zur Lobby', svg: I.back, onclick: () => { picked = null; play('tap'); render(); } }), gear()),
     h('div.hubscroll.scroll',
-      h('header.hero', h('div.topline', h('button.round', { 'aria-label': 'Zurück zur Lobby', svg: I.back, onclick: () => { picked = null; play('tap'); render(); } }), h('span'), gear()),
-        h('div.art', { 'aria-hidden': 'true' }, [0, 1, 2, 3, 4].map((i) => h('span', { style: { '--i': i }, svg: mt.icon }))), h('h1', mt.name), h('p', mt.tagline)),
+      h('header.poster', nameOf('h1', id, 0.2, 1.25), h('div.art', { 'aria-hidden': 'true', svg: ART[id] })),
       h('div.hubbody',
-        h('div.record', h('div.p' + m, h('small', 'Du'), h('b', t[m])), h('span', t[0] + t[1] ? 'Siege' : 'Noch kein Duell'), h('div.p' + o, h('small', other()), h('b', t[o]))),
-        mt.best && best !== null && h('p.bestline', `Dein Rekord (${mt.best[0]}): `, h('b', `${best}${mt.best[1] === '%' ? ' %' : mt.best[1] ? ' ' + mt.best[1] : ''}`)),
+        h('p.tagline', mt.tagline),
+        t[0] + t[1] > 0 && h('div.record', won(m, 'Du'), won(o, other())),
+        mt.best && best !== null && h('p.bestline', `${mt.best[0]}: `, h('b', `${best}${mt.best[1] === '%' ? ' %' : mt.best[1] ? ' ' + mt.best[1] : ''}`)),
         Object.entries(mt.options).map(([k, d]) => { const row = h('div.seg', { role: 'group', 'aria-label': d.label }, d.values.map(([v, text]) => h('button', { class: opt[k] === v ? 'on' : '', 'aria-pressed': String(opt[k] === v), onclick: (e) => { pick(k, v); play('tap'); [...row.children].forEach((x) => { x.classList.toggle('on', x === e.currentTarget); x.setAttribute('aria-pressed', String(x === e.currentTarget)); }); } }, text))); return h('div.optrow', h('label', d.label), row); }),
-        h('h2', 'So geht’s'), h('ol.how', mt.rules.map((x) => h('li', h('span', x)))))),
-    h('div.hubfoot', h('button.btn.main', { onclick: go }, session.solo ? 'Spielen' : `${other()} herausfordern`))) }));
+        h('ol.how', mt.rules.map((x) => h('li', h('span', x)))))),
+    h('div.hubfoot', h('button.btn.main', { onclick: go }, go2(session.solo ? 'Spielen' : `${other()} herausfordern`)))) }));
 }
-function renderLobby() {
-  closeGame();
-  if (picked) { hub(picked); return; }
-  const s = setScreen('lobby', () => {
-    const head = h('div.versus'), line = h('div.linkline'), tallies = {};
-    const card = (id) => { const m = META[id]; return h('button.gcard', { style: look(id), onclick: () => detail(id) }, h('span.ico', { svg: m.icon }), h('h3', m.name), tallies[id] = h('span.tally')); };
-    const list = h('div.grid.scroll', Object.entries(CATS).map(([c, name]) => [h('h2.cat', name), LIST.filter((id) => META[id].cat === c).map(card)]),
-      h('button.gcard.wide', { onclick: () => detail(LIST[Math.floor(Math.random() * LIST.length)]) }, h('span', { svg: I.dice }), session.solo ? 'Such eins für mich aus' : 'Such eins für uns aus'));
-    list.addEventListener('scroll', () => { lobbyTop = list.scrollTop; }, { passive: true });
-    requestAnimationFrame(() => { list.scrollTop = lobbyTop; });
-    return { head, line, tallies, el: h('section.screen.lobby', h('div.topline', h('button.round', { 'aria-label': 'Raum verlassen', svg: I.close, onclick: askLeave }), session.solo ? strength() : h('button.btn.quiet', { onclick: share, style: { width: 'auto' } }, `Raum ${view.code}`), h('div.pair', !session.solo && talkButton(), gear())), head, line, list) };
-  });
-  const m = view.me, o = 1 - m, ok = link?.peer === 'online' && link.self === 'online';
-  const side = (p) => h('div', { class: pc(p) }, h('div.who', view.players[p].name), h('div.score', view.score[p]));
-  const key = JSON.stringify([view.players, view.score, ok]);
-  if (s.key !== key) { s.key = key; fill(s.head, side(m), duo(ok ? '' : 'apart'), side(o)); if (m === 1) s.head.querySelector('.duo').style.transform = 'scaleX(-1)'; }
-  s.line.textContent = linkText() || (session.solo ? 'Tippe auf ein Spiel' : 'Tippt auf ein Spiel');
-  for (const id of LIST) { const t = view.tally[id]; s.tallies[id].textContent = t && t[0] + t[1] ? `${t[m]} : ${t[o]}` : ''; }
-}
+const mini = (id) => h('div.mposter.tone', { style: tone(id) }, nameOf('h3', id, 0.19, 1.2), h('span.ico', { svg: ART[id] }));
 
 let picked = null, asking = false;
-function detail(id) { play('tap'); picked = id; render(); }
+// Das angetippte Plakat wächst zur ganzen Seite, wo der Browser das kann.
+function detail(id, from) {
+  play('tap'); picked = id;
+  const art = from?.querySelector('.ico');
+  if (!art || calm.matches || !document.startViewTransition) { render(); return; }
+  art.style.viewTransitionName = 'plakat';
+  document.startViewTransition(() => { render(); const a = document.querySelector('.poster .art'); if (a) { a.style.viewTransitionName = 'plakat'; setTimeout(() => { a.style.viewTransitionName = ''; }, 400); } });
+}
 const tagText = (id, o) => optionText(META[id].options, o).join(' · ');
 function askLeave() { asking = true; render(); }
 
@@ -313,7 +360,7 @@ function renderSheets() {
   }
   if (gone && view.phase !== 'lobby') {
     const self = link?.self === 'offline';
-    sheet('gone' + self + link?.peer, () => [duo('apart'), h('h2', self ? 'Du bist offline' : link?.peer === 'left' ? `${o} ist gegangen` : `Verbindung zu ${o} verloren`),
+    sheet('gone' + self + link?.peer, () => [h('h2', self ? 'Du bist offline' : link?.peer === 'left' ? `${o} ist gegangen` : `Verbindung zu ${o} verloren`),
       h('p.hint', self ? 'Prüfe WLAN oder mobile Daten. Euer Spiel ist pausiert und gespeichert.' : 'Euer Spiel ist pausiert und gespeichert. Es geht weiter, sobald ihr beide wieder da seid.'),
       h('button.btn.main', { onclick: () => { session.reconnect(); toast('Verbinde neu …'); } }, 'Neu verbinden'),
       h('button.btn', { onclick: share }, 'Link nochmal teilen'), h('button.btn.quiet', { onclick: askLeave }, 'Beenden')]);
@@ -323,29 +370,31 @@ function renderSheets() {
     if (Date.now() < resultAt) { sheet(null); return; }
     const w = view.result.winner, m = view.me;
     sheet('result' + view.seq + view.again, () => {
-      const side = (p) => { const num = h('div.num', view.score[p]); if (p === w && !counted) { num.textContent = view.score[p] - 1; setTimeout(() => { num.textContent = view.score[p]; bump(num, 1.7); if (num.isConnected) hit(num, { p, mine: p === m, lv: 2, text: '+1' }); }, 520); } return h('div', { class: pc(p) }, h('div.who', view.players[p].name), num); }, id = view.game.id, mt = META[id], pz = prize, counted = shownWin === view.seq; shownWin = view.seq;
-      return [h('h2', w < 0 ? 'Unentschieden!' : w === m ? 'Du gewinnst!' : `${o} gewinnt!`), h('p.hint', view.result.text),
-        h('div.final', side(m), h('span.hint', 'Gesamt'), side(1 - m)),
-        view.result.rows && h('table.rows', view.result.rows.map((x) => h('tr', h('td', { class: pc(m) }, x[1 + m]), h('th', x[0]), h('td', { class: pc(1 - m) }, x[2 - m])))),
+      const id = view.game.id, mt = META[id], pz = prize, counted = shownWin === view.seq, was = (p) => view.score[p] - (p === w && !counted ? 1 : 0); shownWin = view.seq;
+      const box = h('div.final'), side = (p) => { const num = h('div.num', was(p)), el = h('div', { class: pc(p), style: { '--sh': share2(was(p), was(1 - p)) } }, h('div.who', view.players[p].name), num); if (!counted && w >= 0) setTimeout(() => { el.style.setProperty('--sh', share2(view.score[p], view.score[1 - p])); if (p !== w) return; num.textContent = view.score[p]; bump(num, 1.5); if (num.isConnected) hit(num, { p, mine: p === m, lv: 2, text: '+1' }); }, 560); return el; };
+      fill(box, side(m), side(1 - m));
+      const head = w < 0 ? poster('h2', 'Unentschieden!', ['Unent-', 'schieden!'], 0.16) : w === m ? poster('h2', 'Du gewinnst!', ['Du', 'gewinnst!'], 0.19, 1.2) : poster('h2', `${o} gewinnt!`, [o, 'gewinnt!'], 0.19, 1.2);
+      return [head, h('p.hint', view.result.text), box,
+        view.result.rows && h('table.rows', view.result.rows.map((x) => h('tr', h('td', x[1 + m]), h('th', x[0]), h('td', x[2 - m])))),
         pz?.record && h('p.new', `Neuer Rekord: ${pz.record} ${mt.best[1]}`), pz?.streak > 1 && h('p.new', `${pz.streak} Siege in Folge!`),
         h('button.btn.main.pulse', { disabled: view.again[m], onclick: () => session.act({ t: 'again', seq: view.seq }) }, view.again[m] ? `Warte auf ${o} …` : view.again[1 - m] ? 'Revanche annehmen' : 'Revanche'),
         view.again[1 - m] && !view.again[m] && h('p.hint', `${o} will eine Revanche!`),
         h('button.btn', { onclick: () => session.act({ t: 'lobby', seq: view.seq }) }, 'Zur Lobby')];
-    }, { soft: true });
+    }, { soft: true, cls: w < 0 ? 'even paper-tone' : `won ${pc(w)}` });
     return;
   }
   const se = view.phase === 'game' && view.game.v.series;
   if (se?.show) {
     if (Date.now() < resultAt) { sheet(null); return; }
-    const m = view.me, w = se.show.winner, side = (p) => h('div', { class: pc(p) }, h('div.who', view.players[p].name), h('div.num', se.w[p]), h('small', `+${se.show.gain[p]}`));
-    sheet(`set${view.seq}/${se.n}/${se.ok}`, () => [h('h2', w < 0 ? 'Dieser Satz geht an niemanden' : w === m ? 'Satz für dich!' : `Satz für ${o}!`), h('p.hint', se.show.text), h('div.final', side(m), h('span.hint', `bis ${se.need}`), side(1 - m)),
-      h('button.btn.main', { disabled: se.ok[m], onclick: () => session.act({ t: 'game', seq: view.seq, a: { t: '_next' } }) }, se.ok[m] ? `Warte auf ${o} …` : 'Nächster Satz')], { soft: true });
+    const m = view.me, w = se.show.winner, side = (p) => h('div', { class: pc(p), style: { '--sh': share2(se.w[p], se.w[1 - p]) } }, h('div.who', view.players[p].name), h('div.num', se.w[p]));
+    sheet(`set${view.seq}/${se.n}/${se.ok}`, () => [((t) => poster('h2', t, [t], 0.16, 1.1))(w < 0 ? 'Satz für niemanden' : w === m ? 'Satz für dich!' : `Satz für ${o}!`), h('p.hint', se.show.text), h('div.final', side(m), side(1 - m)),
+      h('button.btn.main', { disabled: se.ok[m], onclick: () => session.act({ t: 'game', seq: view.seq, a: { t: '_next' } }) }, se.ok[m] ? `Warte auf ${o} …` : 'Nächster Satz')], { soft: true, cls: w < 0 ? 'even paper-tone' : `won ${pc(w)}` });
     return;
   }
   if (view.phase === 'lobby' && view.proposal) {
     const { g, by } = view.proposal, mt = META[g], mine = by === view.me;
     if (!mine) picked = null;
-    sheet('prop' + g + by, () => [h('span.ico', { svg: mt.icon }), h('h2', mine ? `${mt.name}?` : `${o} möchte ${mt.name} spielen`), tagText(g, view.proposal.o) && h('p.pill.mid', tagText(g, view.proposal.o)),
+    sheet('prop' + g + by, () => [mini(g), h('h2', mine ? `${mt.name}?` : `${o} möchte ${mt.name} spielen`), tagText(g, view.proposal.o) && h('p.pill.mid', tagText(g, view.proposal.o)),
       mine ? h('p.hint.dots', `Warte auf ${o}`) : h('ul', mt.rules.map((r) => h('li', h('span', r)))),
       !mine && h('button.btn.main', { onclick: () => { play('good'); session.act({ t: 'accept', g }); } }, 'Los geht’s'),
       h('button.btn.quiet', { onclick: () => { session.cancelled = mine; session.act({ t: 'decline' }); } }, mine ? 'Zurückziehen' : 'Lieber etwas anderes')]);
@@ -365,7 +414,7 @@ function renderGame() {
     const m = view.me, chips = [m, 1 - m].map((p) => ({ p, num: h('b'), name: h('span'), sets: h('em') }));
     const net = h('div.netline'), status = h('p.status', { 'aria-live': 'polite' }), stage = h('div.stage');
     chips.forEach((c) => { c.el = h('div.chip', { class: pc(c.p) }, c.name, c.sets, c.num); });
-    setScreen('game', () => ({ el: h('section.screen.game', { class: 'g-' + view.game.id, style: look(view.game.id) }, h('div.bar', h('button.round', { 'aria-label': 'Spiel beenden', svg: I.close, onclick: askLeave }), chips[0].el, chips[1].el, talkButton()), net, status, stage) }));
+    setScreen('game', () => ({ el: h('section.screen.game.tone', { class: 'g-' + view.game.id, style: tone(view.game.id) }, h('div.bar', h('button.round', { 'aria-label': 'Spiel beenden', svg: I.close, onclick: askLeave }), chips[0].el, chips[1].el, talkButton()), net, status, stage) }));
     const api = {
       me: m, names: view.players.map((p) => p.name), code: view.code, seq: view.seq,
       act: (a) => session?.act({ t: 'game', seq: api.seq, a }),
@@ -377,7 +426,7 @@ function renderGame() {
     };
     game = { key, seq: view.seq, chips, net, status, api, src: null };
     game.inst = META[view.game.id].mount(stage, api);
-    if (!view.game.v.series?.show && view.phase === 'game') { const se = view.game.v.series, el = h('div.intro', { 'aria-hidden': 'true' }, h('span', { svg: META[view.game.id].icon }), h('b', se?.n ? `Satz ${se.n + 1}` : META[view.game.id].name)); screen.el.append(el); setTimeout(() => el.remove(), 1100); }
+    if (!view.game.v.series?.show && view.phase === 'game') { const se = view.game.v.series, el = h('div.intro', { 'aria-hidden': 'true' }, se?.n ? poster('div', '', [`Satz ${se.n + 1}`], 0.2) : nameOf('div', view.game.id, 0.2, 1.25)); screen.el.append(el); setTimeout(() => el.remove(), 850); }
   }
   const g = view.game, v = g.v;
   if (game.src !== view) {
@@ -391,11 +440,13 @@ function renderGame() {
   game.net.textContent = linkText();
 }
 
+// Hinweiszeile: füllt immer die ganze Breite.
+function say1(text) { if (game.said === text) return; game.said = text; fill(game.status, text && line(text, 0.105, 1)); }
 // Namen, Punkte und Hinweiszeile. Läuft noch eine Bewegung, bleibt das Ergebnis so lange verborgen.
 function head() {
   clearTimeout(game.timer);
   const ms = game.inst.wait?.() || 0, now = game;
-  if (ms > 30) { game.status.className = 'status'; game.status.textContent = ''; game.chips.forEach((c) => c.el.classList.remove('on')); game.timer = setTimeout(() => { if (game === now) head(); }, ms); return; }
+  if (ms > 30) { say1(''); game.chips.forEach((c) => c.el.classList.remove('on')); game.timer = setTimeout(() => { if (game === now) head(); }, ms); return; }
   const v = view.game.v, set = v.series, t = view.phase === 'result' || set?.show ? null : v.turn, isTurn = t === 0 || t === 1, me = view.me;
   game.chips.forEach((c) => {
     c.name.textContent = c.p === me ? 'Du' : view.players[c.p].name; score(c, v.points ? v.points[c.p] : null, set?.w[c.p]);
@@ -403,9 +454,8 @@ function head() {
     fill(c.sets, !need ? '' : need <= 5 ? Array.from({ length: need }, (_, i) => h('i', { class: i < set.w[c.p] ? 'on' : '' })) : `${set.w[c.p]}`);
     c.el.classList.toggle('on', t === c.p);
   });
-  game.status.className = 'status' + (isTurn ? ' p' + t : '');
-  game.status.textContent = view.phase === 'result' ? (view.result.winner < 0 ? 'Unentschieden' : view.result.winner === me ? 'Gewonnen!' : `${other()} gewinnt`)
-    : set?.show ? (set.show.winner === me ? 'Satz für dich!' : set.show.winner < 0 ? 'Kein Punkt' : `Satz für ${other()}`) : game.text ?? (isTurn ? (t === me ? 'Du bist dran' : `${other()} ist dran`) : '');
+  say1(view.phase === 'result' ? (view.result.winner < 0 ? 'Unentschieden' : view.result.winner === me ? 'Gewonnen!' : `${other()} gewinnt`)
+    : set?.show ? (set.show.winner === me ? 'Satz für dich!' : set.show.winner < 0 ? 'Kein Punkt' : `Satz für ${other()}`) : game.text ?? (isTurn ? (t === me ? 'Du bist dran' : `${other()} ist dran`) : ''));
   if (isTurn && t === me && game.fresh && game.was !== t) { play('turn'); buzz(20); }
   game.was = t;
 }
@@ -414,7 +464,7 @@ function head() {
 function score(c, now, won) {
   const old = c.old, set = c.won; c.old = now; c.won = won;
   if (now === null) c.num.textContent = ''; else if (old === undefined || old === null) c.num.textContent = now;
-  else if (now !== old) { roll(c.num, old, now); bump(c.num, 1.5); if (now > old && !META[view.game.id].calm) { pop(c.el, `+${now - old}`, { p: c.p }); if (c.p === view.me) burst(c.num, { colors: ['#ffc65c', '#fff4ea'], lv: 1 }); } }
+  else if (now !== old) { roll(c.num, old, now); bump(c.num, 1.5); if (now > old && !META[view.game.id].calm) { pop(c.el, `+${now - old}`, { p: c.p }); if (c.p === view.me) burst(c.num, { colors: ['#ffc81e', '#fff3dc'], lv: 1 }); } }
   if (set !== undefined && won > set) { bump(c.el, 1.12); hit(c.el, { p: c.p, mine: c.p === view.me, lv: 3 }); }
 }
 
@@ -423,7 +473,7 @@ function score(c, now, won) {
 const EMOJIS = ['😂', '😍', '😱', '😜', '👏', '🔥', '😭', '💋'];
 let panel = null;
 const hush = () => { panel?.remove(); panel = null; };
-const talkButton = () => h('button.round.talk', { 'aria-label': session.solo ? 'Reaktion senden' : 'Reaktion oder Nachricht senden', svg: session.solo ? I.smile : I.chat, onclick: () => { if (panel?.isConnected) hush(); else talk(); } });
+const talkButton = () => h('button.round.talk', { 'aria-label': 'Reaktion oder Nachricht senden', svg: I.chat, onclick: () => { if (panel?.isConnected) hush(); else talk(); } });
 function talk() {
   const input = h('input.field', { placeholder: 'Kurze Nachricht …', maxLength: 80, autocomplete: 'off', enterkeyhint: 'send', 'aria-label': 'Nachricht' });
   const send = (e) => {
@@ -431,14 +481,14 @@ function talk() {
     if (link?.peer !== 'online' && link?.peer !== 'shaky') { toast(`${other()} ist gerade nicht da.`); return; }
     session.fx({ c }); say(c, view.me); input.blur(); hush();
   };
-  panel = h('div.emojis', EMOJIS.map((e) => h('button', { onclick: () => { react(e, view.me); session.fx({ e }); hush(); } }, e)), chatOn && !session.solo && h('form.write', { onsubmit: send }, input, h('button.btn.main', { type: 'submit', 'aria-label': 'Senden', svg: I.send })));
+  panel = h('div.emojis', EMOJIS.map((e) => h('button', { onclick: () => { react(e, view.me); session.fx({ e }); hush(); } }, e)), chatOn && h('form.write', { onsubmit: send }, input, h('button.btn.main', { type: 'submit', 'aria-label': 'Senden', svg: I.send })));
   app.append(panel);
 }
 document.addEventListener('pointerdown', (e) => { if (panel && !panel.contains(e.target) && !e.target.closest('.talk')) hush(); });
 function say(text, p) {
   const box = document.querySelector('.says') || $('float').appendChild(h('div.says')), el = h('div.say', { class: `${pc(p)}${p === view.me ? ' own' : ''}` }, p !== view.me && h('b', view.players[p].name), h('span', text));
   while (box.children.length > 2) box.firstChild.remove();
-  box.append(el); const ms = Math.min(9000, 3200 + text.length * 70); setTimeout(() => el.classList.add('out'), ms); setTimeout(() => el.remove(), ms + 300);
+  box.append(el); const ms = p === view.me ? 2000 : Math.min(9000, 3200 + text.length * 70); setTimeout(() => el.classList.add('out'), ms); setTimeout(() => el.remove(), ms + 300);
 }
 
 function onFx(d) {

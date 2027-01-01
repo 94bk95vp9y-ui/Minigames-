@@ -40,7 +40,7 @@ export default function mount(root, api) {
         if (prev?.phase === 'play') (n.gain[me] >= n.gain[o] ? api.hit(show, { lv: 2 }) : api.play('bad'));
         return `Runde ${n.i + 1} von ${n.total}`;
       }
-      return `${api.names[o]}: ${n.num[o]} ${n.num[o] === 1 ? 'Wort' : 'Wörter'} · ${n.total2} möglich`;
+      return `${api.names[o]} hat ${n.num[o]} ${n.num[o] === 1 ? 'Wort' : 'Wörter'}`;
     },
   };
 }

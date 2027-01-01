@@ -1,5 +1,5 @@
 // Einfache Skizzen, die der Übungsgegner zeichnet. Strich: [Farbe, Breite, [x, y, x, y, ...]]
-const K = '#2b1d33', RED = '#ff5a4e', ORA = '#ff9d2e', YEL = '#ffd23f', GRN = '#3fb667', BLU = '#2f9fe0', BRN = '#8a5a3b', GRY = '#9aa0a8';
+const K = '#17130e', RED = '#f23c22', ORA = '#ff8a2b', YEL = '#ffc81e', GRN = '#0c8a5b', BLU = '#2b55f5', BRN = '#8a4320', GRY = '#9d9a92';
 const arc = (x, y, rx, ry = rx, a = 0, b = 360) => { const o = []; for (let t = a; b > a ? t <= b : t >= b; t += b > a ? 12 : -12) o.push(Math.round(x + rx * Math.cos(t * Math.PI / 180)), Math.round(y + ry * Math.sin(t * Math.PI / 180))); return o; };
 const zig = (x, y, w, hgt, step) => { const o = []; for (let i = 0; i * step <= hgt; i++) o.push(i % 2 ? x + w : x, y + i * step); return o; };
 const rays = (x, y, r1, r2, n, c, w) => Array.from({ length: n }, (_, i) => { const t = i / n * 2 * Math.PI; return [c, w, [x + r1 * Math.cos(t), y + r1 * Math.sin(t), x + r2 * Math.cos(t), y + r2 * Math.sin(t)].map(Math.round)]; });

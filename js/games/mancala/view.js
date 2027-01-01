@@ -1,6 +1,6 @@
 import { h, fill, pc } from '../../ui/kit.js';
 import { pits, store } from './rules.js';
-const TINT = ['#ff7b67', '#35cdbd', '#ffc65c', '#a98bff', '#ff8fc0', '#7cc7ff'];
+const TINT = ['#ff8a2b', '#93dfb8', '#ffc81e', '#c5b0ff', '#ff9fca', '#92c9ff'];
 export default function mount(root, api) {
   const me = api.me, o = 1 - me; let v = null, shown = null, busy = 0, run = 0, sent = -1;
   // Hochkant: links meine Mulden (Steine laufen nach unten in mein Lager), rechts die des anderen

@@ -1,6 +1,6 @@
 import { h, fill } from '../../ui/kit.js';
 import { fits } from './rules.js';
-const NAME = ['Koralle', 'Türkis', 'Gelb', 'Violett'], SIGN = { skip: '⊘', wild: '✦' };
+const NAME = ['Rot', 'Blau', 'Gelb', 'Grün'], SIGN = { skip: '⊘', wild: '✦' };
 const SHAPE = ['●', '■', '▲', '◆']; // Farben auch ohne Farbsehen unterscheidbar
 const face = (k, col = k.c) => [h('small', col < 4 ? SHAPE[col] : ''), h('b', SIGN[k.v] || k.v), h('small.r', col < 4 ? SHAPE[col] : '')];
 const card = (k, props = {}, col = k.c) => h('button.pcard', { ...props, class: `c${col}${k.c === 4 ? ' joker' : ''} ${props.class || ''}`, 'aria-label': `${col < 4 ? NAME[col] : 'Joker'} ${{ skip: 'Aussetzen', wild: 'Farbwahl' }[k.v] || k.v}` }, face(k, col));
@@ -59,8 +59,8 @@ export default function mount(root, api) {
       }
       paint();
       if (n.turn === me && n.stack) return n.hand.some((k) => fits(k, n.top, n.color, n.stack)) ? `Kontern oder ${n.stack} ziehen!` : `Du musst ${n.stack} Karten ziehen`;
-      if (n.turn === me && n.drew) return 'Gezogene Karte passt: legen?';
-      if (n.turn === me && !n.hand.some((k) => fits(k, n.top, n.color, n.stack))) return 'Nichts passt: zieh eine Karte';
+      if (n.turn === me && n.drew) return 'Passt! Legen?';
+      if (n.turn === me && !n.hand.some((k) => fits(k, n.top, n.color, n.stack))) return 'Zieh eine Karte';
     },
     destroy() { clearTimeout(catchTimer); removeEventListener('resize', repaint); },
   };

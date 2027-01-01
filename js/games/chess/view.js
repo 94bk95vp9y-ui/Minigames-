@@ -43,7 +43,7 @@ export default function mount(root, api) {
       rows.forEach((r) => { const sum = (p) => n.taken[p].reduce((k, x) => k + VALUE[x.toLowerCase()], 0), d = Math.round((sum(r.p) - sum(1 - r.p)) / 100); fill(r.taken, [...n.taken[r.p]].sort((a, b) => VALUE[b.toLowerCase()] - VALUE[a.toLowerCase()]).map((p) => h('i', { svg: piece(p) })), d > 0 && h('small', `+${d}`)); r.clock.hidden = !n.time; });
       marks(); clocks(); buttons();
       if (n.offer === o && !asked) { api.toast(`${api.names[o]} bietet Remis an.`); api.play('turn'); } asked = n.offer === o;
-      return n.turn === null ? undefined : n.check ? (n.turn === me ? 'Schach! Rette deinen König' : 'Schach!') : n.turn === me ? `Du bist dran (${isWhite() ? 'Weiß' : 'Schwarz'})` : undefined;
+      return n.turn === null ? undefined : n.check ? (n.turn === me ? 'Schach! Rette ihn' : 'Schach!') : n.turn === me ? `Du bist dran (${isWhite() ? 'Weiß' : 'Schwarz'})` : undefined;
     },
   };
 }

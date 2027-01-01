@@ -29,7 +29,7 @@ export default function mount(root, api) {
       if (prev && n.last && n.last.p === me && JSON.stringify(n.last) !== JSON.stringify(prev.last) && n.last.v) api.hit(rows[n.last.f].a, { lv: n.last.v >= 40 ? 3 : n.last.v >= 25 ? 2 : 1, text: n.last.v >= 25 ? FIELDS[n.last.f] : '' });
       if (prev && n.last && JSON.stringify(n.last) !== JSON.stringify(prev.last) && n.last.p === o) api.toast(`${api.names[o]}: ${FIELDS[n.last.f]}, ${n.last.v} Punkte`, 1700);
       paint();
-      if (n.turn === me) return n.rolls === 3 ? 'Du bist dran: würfeln!' : n.rolls ? 'Tippe Würfel an, die du behältst' : extra() ? 'Feld wählen oder Chip einsetzen' : 'Wähle ein Feld';
+      if (n.turn === me) return n.rolls === 3 ? 'Du bist dran: würfeln!' : n.rolls ? 'Welche behältst du?' : extra() ? 'Feld wählen oder Chip' : 'Wähle ein Feld';
     },
   };
 }

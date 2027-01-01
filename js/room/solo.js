@@ -8,8 +8,11 @@ import { SKETCHES } from '../games/draw/sketches.js';
 // Ändert sich einer dieser Werte, überlegt der Bot neu.
 const KEYS = ['phase', 'step', 'i', 'round', 'turn', 'open', 'drew', 'ok', 'hits', 'n', 'stack', 'num'];
 
+const SAYS = ['Piep. Nachricht angekommen!', 'So sieht es aus, wenn dir jemand schreibt.', 'Ablenken gilt nicht!', 'Ich verstehe kein Wort, aber ich gewinne trotzdem.', 'Beep boop. Du bist dran!'];
+
 export class SoloSession {
   solo = true;
+  said = 0;
   code = 'SOLO';
 
   constructor(me, on) {
@@ -88,6 +91,7 @@ export class SoloSession {
 
   fx(m) { // fehlende Schritte nachliefern
     if (m.d?.need >= 0 && m.d.k === this.drawing) this.on.fx({ g: m.g, d: { k: m.d.k, f: m.d.need, o: this.ops.slice(m.d.need) } });
+    if (typeof m.c === 'string') { clearTimeout(this.reply); this.reply = setTimeout(() => { if (!this.closed) this.on.fx({ c: SAYS[this.said++ % SAYS.length] }); }, 1500 + Math.random() * 900); } // damit man auch eine ankommende Nachricht sieht
     if (m.e) setTimeout(() => { if (!this.closed) this.on.fx({ e: ['😂', '😜', '🔥', '👏'][Math.floor(Math.random() * 4)] }); }, 900);
   }
 }

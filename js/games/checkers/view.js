@@ -1,6 +1,6 @@
 import { h, pc } from '../../ui/kit.js';
 import { mine } from './rules.js';
-const CROWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.500 3.500L12 5l4.500 6.500L21 8l-2 10H5z" fill="#ffc65c" stroke="#1b1222" stroke-width="1.500" stroke-linejoin="round"/></svg>';
+const CROWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.500 3.500L12 5l4.500 6.500L21 8l-2 10H5z" fill="#ffc81e" stroke="#17130e" stroke-width="0" stroke-linejoin="round"/></svg>';
 export default function mount(root, api) {
   const me = api.me; let v = null, sel = -1, sent = -1, busy = 0;
   const cells = Array.from({ length: 64 }, (_, i) => h('button.dcell', { class: ((i >> 3) + i) % 2 ? 'dk' : 'lt', 'aria-label': 'ABCDEFGH'[i & 7] + (8 - (i >> 3)), onclick: () => tap(i) })), board = h('div.fit.dboard', me ? [...cells].reverse() : cells);

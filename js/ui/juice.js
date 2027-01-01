@@ -3,7 +3,7 @@
 import { h, pc } from './dom.js';
 import { play, note, buzz } from './sound.js';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const TONE = [['#ff7b67', '#ffb4a6', '#fff4ea', '#ffc65c'], ['#35cdbd', '#a5fff3', '#fff4ea', '#ffc65c']], PARTY = ['#ff7b67', '#35cdbd', '#ffc65c', '#a98bff', '#fff4ea'];
+const TONE = [['#f23c22', '#ff9fca', '#fff3dc', '#ffc81e'], ['#2b55f5', '#92c9ff', '#fff3dc', '#ffc81e']], PARTY = ['#f23c22', '#2b55f5', '#ffc81e', '#ff9fca', '#fff3dc', '#0c8a5b'];
 let cv, g, bits = [], run = 0, last = 0;
 const center = (t) => { if (Array.isArray(t)) return t; const b = t.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
 function frame(now) {
@@ -36,7 +36,7 @@ export function burst(t, { colors = PARTY, lv = 1 } = {}) {
 // Zwei Konfettikanonen von unten, für gewonnene Partien
 export function party() {
   if (calm.matches) return;
-  for (let k = 0; k < 3; k++) for (const s of [0, 1]) for (let i = 0; i < 34; i++) { const a = -Math.PI / 2 + (s ? -1 : 1) * R(0.08, 0.62), v = R(620, 1250) * Math.min(1, innerHeight / 760 + 0.1); bits.push({ x: s ? innerWidth + 8 : -8, y: innerHeight * 0.86, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: -k * 0.32, d: R(1.7, 3), r: R(4, 7), c: PARTY[(i + k) % 5], paper: i % 4 > 0, star: true, drag: 1.1, fall: 560, a, w: R(-9, 9) }); }
+  for (let k = 0; k < 3; k++) for (const s of [0, 1]) for (let i = 0; i < 34; i++) { const a = -Math.PI / 2 + (s ? -1 : 1) * R(0.08, 0.62), v = R(620, 1250) * Math.min(1, innerHeight / 760 + 0.1); bits.push({ x: s ? innerWidth + 8 : -8, y: innerHeight * 0.86, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: -k * 0.32, d: R(1.7, 3), r: R(4, 7), c: PARTY[(i + k) % 6], paper: i % 4 > 0, star: true, drag: 1.1, fall: 560, a, w: R(-9, 9) }); }
   wake();
 }
 export function pop(t, text, { p, lv = 1 } = {}) {
