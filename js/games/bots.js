@@ -37,6 +37,15 @@ import { TAGS } from './code/words.js';
 import { VALUES, MAX, rank } from './bluff/rules.js';
 import { norm } from './util.js';
 import { part } from './monster/robo.js';
+import { PLACES } from './map/places.js';
+import { toMap, MAPS } from './map/geo.js';
+import { TOPICS as FACTS } from './more/data.js';
+import { QUESTIONS as BETS } from './poker/questions.js';
+import { toCall, room as raiseMax } from './poker/rules.js';
+import { TOPICS as THEMES } from './brag/topics.js';
+import { plausible } from './brag/match.js';
+import { GROUPS } from './gang/groups.js';
+import { DECKS } from './time/events.js';
 
 // Ein Zug des Bots; Satzpausen bestätigt er immer.
 export function botMove(id, v, m, s, p) {
@@ -225,6 +234,65 @@ export const BOTS = {
     if (v.step === 'show') return next(v, p);
     const k = QUESTIONS[v.q].s, o = k === 's' ? 1 + int(10) : k === 'u' ? int(2) : int(4);
     return (v.step === 'guess' ? v.myGuess : v.mine) !== null ? null : { a: { t: 'pick', step: v.step, o }, ms: ms(1200, 3000) };
+  },
+  // Fernweh: Robo kennt den Ort oder verwechselt ihn mit einem in der Nähe.
+  map(v, m, s, p) {
+    if (v.phase === 'show') return v.ok[p] ? null : { a: { t: 'next', n: v.i }, ms: ms(2600, 3800) };
+    if (v.done[p]) return null;
+    const [k, i] = s.list[s.i], all = PLACES[k], xy = (q) => toMap(k, q[2], q[3]), at = xy(all[i]), M = MAPS[k], near = all.filter((q, j) => j !== i).map((q) => [Math.hypot(xy(q)[0] - at[0], xy(q)[1] - at[1]), q]).sort((a, b) => a[0] - b[0]);
+    const to = R() < [0.15, 0.35, 0.6][m.lv] ? at : xy(near[Math.min(near.length - 1, int([22, 12, 6][m.lv]))][1]), off = () => (R() - 0.5) * M.w * [0.1, 0.05, 0.025][m.lv], lim = (z, hi) => Math.max(0, Math.min(hi, z));
+    return { a: { t: 'pin', n: v.i, x: lim(to[0] + off(), M.w), y: lim(to[1] + off(), M.h), go: 1 }, ms: ms(6000, 13000) };
+  },
+  more(v, m, s, p) {
+    if (v.phase !== 'play' || v.done[p]) return null;
+    const { rows } = FACTS[s.t], up = rows[s.b][2] > rows[s.a][2] ? 1 : 0; return { a: { n: v.n, x: R() < [0.62, 0.74, 0.86][m.lv] ? up : 1 - up }, ms: ms(2000, 4600) };
+  },
+  poker(v, m, s, p) {
+    if (v.phase === 'show') return v.ok[p] ? null : { a: { t: 'next', n: v.i }, ms: ms(3500, 5000) };
+    const real = BETS[s.list[s.i]][1], year = v.u === '' && real > 1000, g = (R() + R() + R() - 1.5) * 1.6; // ungefähr normalverteilt
+    if (v.phase === 'guess') return v.set[p] ? null : { a: { t: 'guess', n: v.i, v: Math.max(0, year ? Math.min(2026, Math.round(real + g * [45, 25, 11][m.lv])) : Math.round(real * Math.exp(g * [0.9, 0.55, 0.28][m.lv]))) }, ms: ms(7000, 14000) };
+    if (v.turn !== p) return null;
+    // Wie gut ist die eigene Schätzung? Robo spürt das nur ungefähr, aber mit jedem Tipp besser.
+    if (m.q !== v.i + '/' + v.step) { m.q = v.i + '/' + v.step; const [a, b] = [p, 1 - p].map((q) => (s.guess[q] === null ? 1e12 : Math.abs(s.guess[q] - real))); m.feel = (a < b ? 0.68 : 0.36) + (R() - 0.5) * [0.8, 0.55, 0.35][m.lv] / v.step; m.bluff = R() < 0.13; }
+    const need = toCall(s, p), max = raiseMax(s, p), act = (x) => ({ a: { n: v.i, k: v.step, ...x }, ms: ms(1800, 4200) }), strong = m.bluff ? 0.85 : m.feel;
+    if (need && strong < 0.3 + Math.min(0.28, need * 0.035)) return act({ t: 'fold' });
+    if (max && strong > 0.62 && R() < 0.7) return act({ t: 'raise', v: Math.min(max, strong > 0.92 && R() < 0.4 ? max : strong > 0.75 ? 3 : 1) });
+    return act({ t: 'call' });
+  },
+  brag(v, m, s, p) {
+    if (v.phase === 'show') return v.ok[p] ? null : { a: { t: 'next', n: v.n }, ms: ms(4000, 6000) };
+    const T = THEMES[s.t]; if (m.q !== v.n) { m.q = v.n; m.can = Math.max(3, Math.min(v.top, Math.round(T.hint * [0.75, 1, 1.35][m.lv] + (R() - 0.5) * 4))); }
+    if (v.phase === 'bid') {
+      if (v.turn !== p) return null;
+      if (v.bid && v.bid + 1 > m.can) return { a: { t: 'prove', n: v.n }, ms: ms(2500, 4500) };
+      return { a: { t: 'bid', n: v.n, v: v.bid ? Math.min(v.top, v.bid + (R() < 0.3 && v.bid + 2 <= m.can ? 2 : 1)) : any([3, 4, 5]) }, ms: ms(2200, 4500) };
+    }
+    if (v.by !== p) { const i = v.words.findIndex((w) => w.ok === null); return i < 0 ? null : { a: { t: 'judge', n: v.n, i, ok: plausible(v.words[i].w) }, ms: ms(900, 1600) }; }
+    if (v.phase !== 'prove') return null;
+    const open = T.list.map((_, i) => i).filter((i) => !s.words.some((w) => w.i === i)).slice(0, 26); if (!open.length || v.num >= m.can + 2) return null;
+    return { a: { t: 'word', n: v.n, w: T.list[any(open)][0] }, ms: v.num >= m.can - 1 ? ms(4500, 8500) : ms([2600, 2100, 1600][m.lv], [5200, 4200, 3300][m.lv]) };
+  },
+  gang(v, m, s, p) {
+    if (v.phase === 'show') return v.ok[p] ? null : { a: { t: 'next', n: v.i }, ms: ms(2500, 4000) };
+    if (v.phase === 'last') return v.ask.mine !== null ? null : { a: { t: 'name', n: v.i, v: R() < [0.5, 0.7, 0.88][m.lv] ? v.ask.opts.indexOf(GROUPS[s.gs[s.ask.i]].name) : int(4) }, ms: ms(4000, 8000) };
+    const left = s.gs.map((_, i) => i).filter((i) => !s.found.some((f) => f.i === i)), at = (i) => s.sets[i].map((w) => s.board.indexOf(w));
+    if (v.mode === 'co') { // Robo hilft: Er legt nach einer Weile ein passendes Wort dazu. Prüfen darfst du, nur wenn lange nichts passiert, macht er es
+      const on = v.sel.map(([k]) => k), i = on.length ? left.find((q) => on.every((k) => at(q).includes(k))) : any(left), own = v.sel.find((q) => q[1] === p);
+      if (i === undefined) return own ? { a: { t: 'tap', n: v.i, v: own[0] }, ms: ms(9000, 15000) } : null; // passt nicht zusammen: Er nimmt seins zurück
+      if (on.length > 3) return { a: { t: 'try', n: v.i }, ms: ms(14000, 20000) };
+      return { a: { t: 'tap', n: v.i, v: any(at(i).filter((k) => !on.includes(k))) }, ms: on.length ? ms(6000, 10000) : ms(16000, 24000) };
+    }
+    const i = v.hint ? left.find((q) => GROUPS[s.gs[q]].name === v.hint) ?? any(left) : any(left), w = at(i); if (R() < [0.45, 0.3, 0.15][m.lv]) { const o = any(left.filter((q) => q !== i)); if (o !== undefined) w[int(4)] = any(at(o)); }
+    return { a: { t: 'try', n: v.i, w }, ms: ms([26000, 17000, 9000][m.lv], [44000, 31000, 19000][m.lv]) };
+  },
+  time(v, m, s, p) {
+    if (v.phase === 'show') return v.ok[p] ? null : { a: { t: 'next', n: v.n }, ms: ms(2200, 3200) };
+    if (v.done[p]) return null;
+    const [k, i] = s.card, y = DECKS[k][2][i][0], at = v.line.filter((c) => c[0] < y).length, n = v.line.length, off = R() < [0.55, 0.72, 0.87][m.lv] ? at : at + (at === 0 ? 1 : at === n ? -1 : R() < 0.5 ? 1 : -1); return { a: { t: 'put', n: v.n, v: off }, ms: ms(3500, 9000) };
+  },
+  tug(v, m, s, p) {
+    const t = v.next[0]; if (v.phase !== 'play' || !t) return null; const slow = v.last?.p === p && !v.last.ok ? 1100 : 0;
+    return { a: { t: 'go', i: v.from, v: R() < [0.8, 0.87, 0.93][m.lv] ? t[4] : 1 - t[4] }, ms: slow + ms([2100, 1450, 1000][m.lv], [3600, 2500, 1750][m.lv]) };
   },
   quiz(v, m, s, p) {
     const pick = (o, a, b, more) => (v.mine !== null ? null : { a: { t: 'pick', n: v.i, o, left: 0, ...more }, ms: ms(a, b) }), choose = (l) => (v.by === p ? { a: { t: 'choose', n: v.i, c: any(l) }, ms: 2200 } : null), good = [0.4, 0.6, 0.85][m.lv], some = (l, n) => { const c = [...l], o = []; while (o.length < n) o.push(c.splice(int(c.length), 1)[0]); return o; };

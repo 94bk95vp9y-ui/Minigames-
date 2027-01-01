@@ -15,11 +15,11 @@ function slow(from, to) {
   const lag = (a, b) => { let due = 0; a.on('data', (d) => { due = Math.max(due, Date.now() + 40 + Math.random() * 120); setTimeout(() => b.writable && b.write(d), due - Date.now()); }); a.on('close', () => setTimeout(() => b.destroy(), 200)); a.on('error', () => {}); };
   return new Promise((ok) => net.createServer((c) => { const s = net.connect(to, 'localhost'); lag(c, s); lag(s, c); }).listen(from, ok));
 }
-const OPT = { chess: { time: 3 }, draw: { rounds: 2, time: 50 }, darts: { from: 170 }, quiz: { size: 'short' }, emoji: { rounds: 6 }, hangman: { rounds: 2 }, slf: { rounds: 3 }, bomb: { hearts: 2 }, hunt: { rounds: 1 }, mancala: { seeds: 3 }, puzzle: { size: 24 }, wave: { rounds: 4 }, talk: { cards: 6 }, bluff: { hearts: 3 }, monster: { time: 45 }, fruit: { time: 2 } };
+const OPT = { chess: { time: 3 }, draw: { rounds: 2, time: 50 }, darts: { from: 170 }, quiz: { size: 'short' }, emoji: { rounds: 6 }, hangman: { rounds: 2 }, slf: { rounds: 3 }, bomb: { hearts: 2 }, hunt: { rounds: 1 }, mancala: { seeds: 3 }, puzzle: { size: 24 }, wave: { rounds: 4 }, talk: { cards: 6 }, bluff: { hearts: 3 }, monster: { time: 45 }, fruit: { time: 2 }, more: { lives: 3 }, map: { rounds: 5 }, poker: { hands: 5 }, brag: { goal: 2 }, gang: { puzzles: 1 }, time: { goal: 5 } };
 const same = (v) => JSON.stringify(v, (k, x) => (k === 'left' && typeof x === 'number' ? 0 : x)); // laufende Uhr ausgenommen
 await web(PORT); await load();
 const phones = [await chromium.launch(), await chromium.launch()];
-const games = [...Object.keys(GAMES), 'quiz:wall', 'quiz:ko', 'quiz:team'].filter((g) => !process.argv[2] || process.argv[2].split(',').includes(g.split(':')[0])), out = []; // Name:Spielart
+const games = [...Object.keys(GAMES), 'quiz:wall', 'quiz:ko', 'quiz:team', 'gang:co'].filter((g) => !process.argv[2] || process.argv[2].split(',').includes(g.split(':')[0])), out = []; // Name:Spielart
 
 async function lane(k) {
   const p0 = PORT + 100 + k * 10, errors = []; await broker(p0); await slow(p0 + 1, p0);

@@ -306,24 +306,24 @@ PARTS['Billard, Minigolf, Panzer, Schach, Reversi und Wortjagd per Finger'] = as
     await x.draw(A, '.hboard', pts, 8); await A.locator('.hlist').getByText(word, { exact: true }).waitFor(); }
   return x;
 };
-for (const half of [0, 1, 2]) PARTS[`Allein gegen Robo: alle Spiele starten, der Bot zieht (${half + 1}/3)`] = async () => {
+for (const part of [0, 1, 2, 3]) PARTS[`Allein gegen Robo: alle Spiele starten, der Bot zieht (${part + 1}/4)`] = async () => {
   const errors = [], p = await (await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 })).newPage(); p.setDefaultTimeout(12000);
   p.on('pageerror', (e) => errors.push(e.stack)); let sockets = 0; p.on('websocket', () => sockets++);
   await p.goto(`http://localhost:${PORT}/`); await p.getByText('Allein gegen Robo').tap();
   const names = (await p.locator('.gcard h3').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')))).filter((n) => n !== 'Spieleabend'); assert.equal(names.length, Object.keys(GAMES).length);
   await p.evaluate(() => { const r = window.__session.room, f = r.act.bind(r); r.act = (q, a, t) => { const ok = f(q, a, t); if (q === 1 && ok && a.t === 'game') window.__bot++; return ok; }; });
   await p.evaluate(() => { window.__session.level = 2; });
-  for (const n of names.filter((_, i) => i % 3 === half)) {
+  for (const n of names.filter((_, i) => i % 4 === part)) {
     // Erster Zufallswert bestimmt, wer beginnt: hier immer der Bot.
     await p.evaluate(() => { let k = 0; window.__bot = 0; window.__session.room.rng = () => (k++ ? Math.random() : 0.9); });
     await p.locator('.gcard', { has: p.getByRole('heading', { name: n, exact: true }) }).tap(); await p.getByRole('button', { name: /^(Spielen|Ausprobieren)$/ }).tap();
     await p.waitForSelector('.game');
     // Hier wartet Robo mit Absicht: auf mein Wort, oder er malt und tippt nur sichtbar mit.
     if (n === 'Ein Gedanke') { await p.locator('.stage .field').fill('Sommer'); await p.locator('.guess .btn.main').tap(); }
-    if (n === 'Leinwand') await p.waitForFunction(() => { const c = document.querySelector('.paper'), d = c.getContext('2d').getImageData(0, 0, 900, 900).data; let k = 0; for (let i = 2; i < d.length; i += 4) if (d[i] < 200) k++; return k > 800; });
+    if (n === 'Leinwand') await p.waitForFunction(() => { const c = document.querySelector('.paper'), d = c.getContext('2d').getImageData(0, 0, 900, 900).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (Math.min(d[i], d[i + 1], d[i + 2]) < 200 && d[i + 3]) k++; return k > 800; });
     else if (n === 'Fingerspitzen') await p.waitForFunction(() => { const c = document.querySelector('.stage canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 90 && d[i + 2] > 200) k++; return k > 300; });
     else if (!['Redestoff', 'Glücksrad'].includes(n)) await p.waitForFunction(() => window.__bot > 0, null, { timeout: 40000 }).catch(() => assert.fail(`${n}: Robo zieht nicht`)); // Beim Emoji-Rätsel überlegt er bis zu 34 Sekunden
-    if (n === 'Zeichnen & Raten') { await p.locator('.guess').waitFor(); await p.waitForFunction(() => { const c = document.querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, 900, 900).data; let k = 0; for (let i = 2; i < d.length; i += 4) if (d[i] < 200) k++; return k > 1500; }); }
+    if (n === 'Zeichnen & Raten') { await p.locator('.guess').waitFor(); await p.waitForFunction(() => { const c = document.querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, 900, 900).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (Math.min(d[i], d[i + 1], d[i + 2]) < 200 && d[i + 3]) k++; return k > 1500; }); }
     await p.getByLabel('Spiel beenden').tap(); await p.getByRole('button', { name: 'Zur Lobby' }).tap(); await p.waitForSelector('.lobby');
   }
   // Chat im Übungsmodus: eigene Nachricht und eine Antwort sind zu sehen
@@ -444,6 +444,51 @@ PARTS['Ersteller weg: Der Gast bleibt im Spiel und in der Lobby'] = async () => 
   await B.locator('.gcard', { has: B.getByRole('heading', { name: 'Billard', exact: true }) }).tap(); await B.getByRole('button', { name: 'Vorschlagen' }).tap(); await B.getByText('Wartet, bis Tom wieder da ist').waitFor();
   await A.goto(url); await A.locator('.offer').getByText('Lea schlägt vor').waitFor(); assert.equal((await x.room()).phase, 'lobby'); await A.locator('.offer').getByRole('button', { name: 'Starten' }).tap(); await B.waitForSelector('.game');
   return x;
+};
+// Die neuen Quizspiele: beide Handys spielen mit echten Fingertipps bis zum Ergebnis.
+const finish = async (x, name) => { assert.equal((await x.room()).phase, 'result', name); await x.A.getByRole('button', { name: 'Nochmal' }).or(x.A.getByRole('button', { name: 'Revanche' })).first().waitFor(); await x.A.getByRole('button', { name: 'Zur Lobby' }).tap(); await x.A.waitForSelector('.lobby'); await x.B.waitForSelector('.lobby'); };
+const ended = async (x) => (await x.room()).phase === 'result', onward = (x) => Promise.all([x.A, x.B].map((p) => p.locator('.foot .goon:not(:disabled)').tap({ timeout: 4000 }).catch(() => {})));
+PARTS['Quizspiele: Fernweh, Mehr oder weniger und Zeitreise mit echten Fingertipps'] = async () => {
+  const x = await pair(), { A, B } = x; await x.start('map', { maps: 'mix', rounds: 5 });
+  for (let i = 0; i < 5; i++) {
+    await x.until('nächster Ort', async () => { const s = await x.s(); return s.i === i && s.phase === 'aim'; });
+    for (const p of [A, B]) { await p.getByText('Tippe auf die Karte').waitFor(); const b = await p.locator('.mapcv').boundingBox(); if (!i) { await p.getByLabel('Näher ran').tap(); await wait(400); } await p.touchscreen.tap(b.x + b.width * (p === A ? 0.45 : 0.55), b.y + b.height * 0.5); await p.getByText('Genau hier!').tap(); }
+    await x.until('Auflösung', async () => (await x.s()).phase === 'show'); await onward(x); if (await ended(x)) break;
+  }
+  await x.until('Fernweh zu Ende', () => ended(x)); const d = await x.room(); assert.ok(d.game.s.pts.every((n) => n >= 0 && n <= 600)); await finish(x, 'map');
+  await x.start('more', { lives: 1 }); // A weiß es, B liegt falsch
+  await A.locator('.mwbtn').first().waitFor(); const right = await A.evaluate(async () => { const { TOPICS } = await import('./js/games/more/data.js'), s = window.__session.room.d.game.s, r = TOPICS[s.t].rows; return r[s.b][2] > r[s.a][2] ? 1 : 0; }), name = (await A.locator('.mwbtn').allTextContents());
+  assert.equal(name.length, 2); await A.locator('.mwbtn').nth(right ? 0 : 1).tap(); await B.locator('.mwbtn').nth(right ? 1 : 0).tap(); await x.until('Mehr oder weniger zu Ende', () => ended(x)); assert.equal((await x.room()).result.winner, 0); await finish(x, 'more');
+  await x.start('time', { goal: 5, deck: 'mix' });
+  for (let n = 0; n < 8 && !(await ended(x)); n++) {
+    await x.until('nächste Karte', async () => { const s = await x.s(); return (await ended(x)) || (s.n === n && s.phase === 'play'); }); if (await ended(x)) break;
+    const at = await A.evaluate(async () => { const { DECKS } = await import('./js/games/time/events.js'), s = window.__session.room.d.game.s, y = (c) => DECKS[c[0]][2][c[1]][0], v = y(s.card); return { a: s.line[0].filter((c) => y(c) < v).length, b: y(s.line[1][0]) > v ? s.line[1].length : 0 }; }); // B legt absichtlich falsch
+    for (const [p, k] of [[A, at.a], [B, at.b]]) { await p.locator('.ztgap').nth(k).tap(); await p.getByText('Hier ablegen').tap(); } await x.until('Auflösung', async () => (await x.s()).phase === 'show' || ended(x)); await onward(x);
+  }
+  await x.until('Zeitreise zu Ende', () => ended(x)); const t = await x.room(); assert.equal(t.result.winner, 0); assert.deepEqual(t.game.s.line.map((l) => l.length), [5, 1]); await finish(x, 'time'); return x;
+};
+PARTS['Quizspiele: Schätzpoker, Große Klappe, Viererbande und Tauziehen mit echten Fingertipps'] = async () => {
+  const x = await pair(), { A, B } = x, P = [A, B]; await x.start('poker', { hands: 5 });
+  const guess = async (p, n) => { for (const k of String(n)) await p.locator('.pkkeys button', { hasText: new RegExp(`^${k}$`) }).tap(); await p.getByText('Verdeckt ablegen').tap(); };
+  const turn = async (k) => { await x.until('am Zug', async () => { const s = await x.s(); return s.phase === 'bet' && s.turn !== null && (k === undefined || s.street === k); }); const s = await x.s(); return [P[s.turn], P[1 - s.turn]]; };
+  await guess(A, 300); await guess(B, 70); let [p, q] = await turn(1); await p.getByText('+3', { exact: true }).tap(); await q.getByText('Mitgehen: 3').tap(); [p, q] = await turn(2); await p.getByText('Alles', { exact: true }).tap(); await q.getByText('Mitgehen: 16').tap();
+  await x.until('aufgedeckt', async () => (await x.s()).phase === 'show'); await wait(1500); await onward(x); await x.until('Poker zu Ende', () => ended(x), 20000); const s0 = (await x.room()).game.s; assert.equal(s0.chips[0] + s0.chips[1], 40); await finish(x, 'poker');
+  await x.start('brag', { goal: 2 }); // A und B überbieten sich, wer den Beweis antreten muss, tippt echte Wörter
+  for (let n = 0; n < 3 && !(await ended(x)); n++) {
+    await x.until('Gebot', async () => { const s = await x.s(); return s.n === n && s.phase === 'bid'; }); const s = await x.s(); [p, q] = [P[s.turn], P[1 - s.turn]];
+    await p.locator('.bgrow .btn').first().tap(); await q.getByText('Beweis es!').tap(); const words = await A.evaluate(async () => { const { TOPICS } = await import('./js/games/brag/topics.js'); return TOPICS[window.__session.room.d.game.s.t].list.slice(0, 3).map((e) => e[0]); });
+    await p.locator('.bgform .field').waitFor(); for (const w of words) { await p.locator('.bgform .field').fill(w); await p.locator('.soft .ok').tap(); await wait(250); }
+    await x.until('bewiesen', async () => (await ended(x)) || (await x.s()).phase === 'show'); assert.equal((await x.s()).got, true); await onward(x);
+  }
+  await x.until('Große Klappe zu Ende', () => ended(x)); await finish(x, 'brag');
+  const sets = async () => { const s = await x.s(); return s.sets.map((l) => l.map((w) => s.board.indexOf(w))); }, tap = async (p, l) => { const s = await x.s(); for (const i of l) { await p.locator('.vbt').filter({ hasText: s.board[i] }).filter({ hasText: new RegExp('^' + s.board[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }).tap(); await wait(80); } };
+  await x.start('gang', { mode: 'duel', puzzles: 1 }); let g = await sets(); await tap(B, [...g[0].slice(0, 3), g[1][0]]); await B.locator('.foot .btn.main').tap(); await x.until('daneben', async () => (await x.s()).bad[1] === 1);
+  for (const i of [0, 1, 2]) { await tap(A, g[i]); await A.locator('.foot .btn.main').tap(); await x.until('Gruppe gefunden', async () => (await x.s()).found.length === i + 1); } await x.until('letzte Frage', async () => (await x.s()).phase === 'last');
+  const k = await A.evaluate(() => { const s = window.__session.room.d.game.s; return s.ask.opts.indexOf(s.gs[s.ask.i]); }); await B.locator('.vbask .opt').nth(k).tap(); await x.until('benannt', async () => (await x.s()).phase === 'show'); assert.deepEqual((await x.s()).pts, [3, 1]); await onward(x); await x.until('Viererbande zu Ende', () => ended(x)); await finish(x, 'gang');
+  await x.start('gang', { mode: 'co', puzzles: 1 }); g = await sets(); for (const i of [0, 1, 2]) { await tap(A, g[i].slice(0, 2)); await tap(B, g[i].slice(2)); await B.locator('.foot .btn.main').tap(); await x.until('zusammen gefunden', async () => (await x.s()).found.length > i); } await x.until('geknackt', async () => (await x.s()).phase === 'show'); await onward(x); await x.until('zusammen zu Ende', () => ended(x)); assert.ok((await x.room()).result.co); await finish(x, 'gang co');
+  await x.start('tug', { wins: 1 }); await x.until('los', async () => (await x.s()).phase === 'play'); // A antwortet richtig, B abwechselnd
+  for (let i = 0; i < 30 && !(await ended(x)); i++) { const s = await x.s(); if (s.over || !s.list) break; await A.locator('.tgbtn:not(:disabled)').nth(s.list[s.at[0]][4]).tap({ timeout: 3000 }).catch(() => {}); if (i % 3 === 0) { const r = await x.s(); if (!r.over && r.list) await B.locator('.tgbtn:not(:disabled)').nth(i % 2 ? r.list[r.at[1]][4] : 1 - r.list[r.at[1]][4]).tap({ timeout: 1500 }).catch(() => {}); } await wait(160); }
+  await x.until('Tauziehen zu Ende', () => ended(x)); assert.equal((await x.room()).result.winner, 0); await finish(x, 'tug'); return x;
 };
 PARTS['Chat und Wortbombe'] = async () => {
   const x = await pair(), { A, B } = x, box = (p) => p.getByLabel('Nachricht', { exact: true }), knob = (p) => p.locator('#chat .talk'), texts = (p) => p.locator('.msg').evaluateAll((l) => l.map((e) => e.lastChild.textContent));

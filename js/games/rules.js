@@ -46,5 +46,12 @@ import swipe from './swipe/rules.js';
 import talk from './talk/rules.js';
 import story from './story/rules.js';
 import wheel from './wheel/rules.js';
+import map from './map/rules.js';
+import more from './more/rules.js';
+import poker from './poker/rules.js';
+import brag from './brag/rules.js';
+import gang from './gang/rules.js';
+import time from './time/rules.js';
+import tug from './tug/rules.js';
 
-export const GAMES = { connect, know, reaction, draw, ships, memory, word, boxes, dice, cards, quiz, slf, pool, golf, tanks, chess, hunt, reversi, bomb, cups, darts, checkers, mill, mancala, hangman, emoji, stack, flap, fruit, mines, rps, bluff, canvas, puzzle, meld, wave, touch, monster, swipe, talk, story, wheel, piano, nine, who, code, sudoku };
+export const GAMES = { connect, know, reaction, draw, ships, memory, word, boxes, dice, cards, quiz, slf, pool, golf, tanks, chess, hunt, reversi, bomb, cups, darts, checkers, mill, mancala, hangman, emoji, stack, flap, fruit, mines, rps, bluff, canvas, puzzle, meld, wave, touch, monster, swipe, talk, story, wheel, piano, nine, who, code, sudoku, map, more, poker, brag, gang, time, tug };

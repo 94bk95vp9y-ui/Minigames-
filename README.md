@@ -2,11 +2,12 @@
 
 Private Minispiele-Seite für zwei Personen, jede am eigenen Handy. Statische Webseite ohne eigenen Server, ohne Konten und ohne Schlüssel im Code.
 
-**35 Spiele, bei denen es um den Sieg geht:**
+**42 Spiele, bei denen es um den Sieg geht:**
 
+- Quiz: Mehr oder weniger, Fernweh, Schätzpoker, Große Klappe, Viererbande (auch zusammen), Zeitreise, Tauziehen, Quiz-Duell
 - Action: Tastenlauf, Hochstapler, Flattermann, Obstsalat, Becherwurf, Dart, Billard, Minigolf, Panzer-Duell, Reaktions-Duell
 - Strategie: Steckbrief, Neunmalklug, Minensucher, Schiffe versenken, Schach, Vier gewinnt, Reversi, Dame, Mühle, Kalaha, Käsekästchen
-- Köpfchen: Wortbombe, Emoji-Rätsel, Galgenmännchen, Zeichnen & Raten, Kennst du mich?, Quiz-Duell, Wortduell, Wortjagd, Stadt Land Fluss
+- Köpfchen: Wortbombe, Emoji-Rätsel, Galgenmännchen, Zeichnen & Raten, Kennst du mich?, Wortduell, Wortjagd, Stadt Land Fluss
 - Glück: Mäxchen, Schnick Schnack Schnuck, Letzte Karte, Würfel-Duell, Memory
 
 **12 Sachen zum gemeinsam Machen, ohne Sieger:** Funkspruch, Sudoku, Leinwand, Puzzle, Ein Gedanke, Wellenlänge, Fingerspitzen, Faltmonster, Was machen wir?, Redestoff, Faltgeschichte, Glücksrad. Fertige Bilder lassen sich auf dem Handy sichern.
@@ -50,7 +51,7 @@ Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`)
 
 ## Eigene Fragen und Wörter
 
-Einfach Zeilen ergänzen in `js/games/know/questions.js`, `quiz/questions.js`, `quiz/more.js`, `quiz/extra.js`, `quiz/fun.js`, `quiz/shows.js`, `draw/words.js`, `word/words.js`, `talk/cards.js`, `swipe/ideas.js`, `wave/scales.js`, `code/words.js` oder `canvas/themes.js`. Das Repository ist öffentlich lesbar, also nichts Privates eintragen. Danach `VERSION` in `js/config.js` erhöhen. Das ältere Handy lädt dann von selbst neu, wenn ihr euch trefft.
+Einfach Zeilen ergänzen in `js/games/know/questions.js`, `quiz/questions.js`, `quiz/more.js`, `quiz/extra.js`, `quiz/fun.js`, `quiz/shows.js`, `draw/words.js`, `word/words.js`, `talk/cards.js`, `swipe/ideas.js`, `wave/scales.js`, `code/words.js`, `canvas/themes.js`, `map/places.js`, `more/data.js`, `poker/questions.js`, `brag/topics.js`, `gang/groups.js`, `time/events.js` oder `tug/tasks.js`. Bei der Viererbande prüft das Spiel selbst, dass jedes Rätsel genau eine Lösung hat. Das Repository ist öffentlich lesbar, also nichts Privates eintragen. Danach `VERSION` in `js/config.js` erhöhen. Das ältere Handy lädt dann von selbst neu, wenn ihr euch trefft.
 
 ## Neues Spiel ergänzen
 
@@ -89,5 +90,7 @@ node tests/server.js     # lokal ausprobieren
 Wörterbuch (`js/games/dict.js`): Auszug aus dem npm-Paket `all-the-german-words` (MIT), nach Häufigkeit gefiltert mit den Listen aus `hermitdave/FrequencyWords`.
 
 Großes Wörterbuch der Wortbombe (`js/games/bigdict.js`, 1,9 Millionen Wörter): gebaut mit `tools/build-words.mjs` aus `all-the-german-words` (MIT), [`enz/german-wordlist`](https://github.com/enz/german-wordlist) (CC0), Namen aus `@faker-js/faker` (MIT), Städten aus `all-the-cities` (MIT) und der eigenen Liste `tools/extra-words.txt` (Marken, Leute, Alltag). Fehlt ein Wort: dort eintragen und neu bauen.
+
+Karten in Fernweh (`js/games/map/shapes.js`): vereinfachte Umrisse aus [Natural Earth](https://www.naturalearthdata.com/) (gemeinfrei).
 
 Schriften: Anybody und Familjen Grotesk, SIL Open Font License (siehe `fonts/`).

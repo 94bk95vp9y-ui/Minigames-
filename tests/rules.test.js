@@ -33,6 +33,18 @@ import { rack, CUP } from '../js/games/cups/rules.js';
 import { letters } from '../js/games/hangman/rules.js';
 import { check, LETTER } from '../js/games/emoji/rules.js';
 import { PUZZLES } from '../js/games/emoji/puzzles.js';
+import { PLACES } from '../js/games/map/places.js';
+import { MAPS, toMap, toEarth, km } from '../js/games/map/geo.js';
+import { points, gap } from '../js/games/map/rules.js';
+import { TOPICS as MORE } from '../js/games/more/data.js';
+import { QUESTIONS as POKER } from '../js/games/poker/questions.js';
+import { START as CHIPS } from '../js/games/poker/rules.js';
+import { TOPICS as BRAG } from '../js/games/brag/topics.js';
+import { find } from '../js/games/brag/match.js';
+import { GROUPS as GANG } from '../js/games/gang/groups.js';
+import { puzzle, solutions } from '../js/games/gang/make.js';
+import { DECKS } from '../js/games/time/events.js';
+import { tasks, KINDS } from '../js/games/tug/tasks.js';
 
 const pick = (r, n) => Math.floor(r() * n);
 // Zufallszug für Spieler p, nur aus dem gebaut, was er sieht.
@@ -87,6 +99,14 @@ const BOTS = {
   wave: (v, r) => (v.phase === 'show' ? { t: 'next', n: v.i } : v.phase === 'dial' ? { t: 'set', n: v.i, v: pick(r, 101) } : r() < 0.1 ? { t: 'swap', n: v.i } : { t: 'clue', n: v.i, w: 'Badewasser' }),
   touch: (v, r) => ({ t: r() < 0.1 ? 'done' : 'x', n: v.i }),
   monster: (v, r) => (v.phase === 'show' ? { t: 'next' } : { t: 'part', n: v.i, d: r() < 0.2 ? '' : r() < 0.2 ? 'kaputt' : '110a0a1e1o.f5b48c' }),
+  map: (v, r) => (v.phase === 'show' ? { t: 'next', n: v.i } : r() < 0.1 ? { t: 'done', n: v.i } : { t: 'pin', n: v.i, x: r() * 1100, y: r() * 1100, go: r() < 0.3 }),
+  more: (v, r) => ({ n: v.n, x: pick(r, 3) }),
+  poker: (v, r) => { if (v.phase === 'show') return { t: 'next', n: v.i }; if (v.phase === 'guess') return { t: 'guess', n: v.i, v: pick(r, 5000) }; const x = r(); return { t: x < 0.1 ? 'fold' : x < 0.6 ? 'call' : 'raise', n: v.i, k: v.step, v: 1 + pick(r, 20) }; },
+  brag: (v, r) => { if (v.phase === 'show') return { t: 'next', n: v.n }; if (v.phase === 'bid') return r() < 0.3 ? { t: 'prove', n: v.n } : { t: 'bid', n: v.n, v: v.bid + 1 + pick(r, 3) }; const i = v.words.findIndex((w) => w.ok === null); return i >= 0 && r() < 0.5 ? { t: 'judge', n: v.n, i, ok: r() < 0.5 } : r() < 0.01 ? { t: 'stop', n: v.n } : { t: 'word', n: v.n, w: r() < 0.2 ? 'Quatsch' + pick(r, 50) : BRAG[v.t].list[pick(r, BRAG[v.t].list.length)][0] }; },
+  gang: (v, r) => { if (v.phase === 'show') return { t: 'next', n: v.i }; if (v.phase === 'last') return { t: 'name', n: v.i, v: pick(r, 4) }; if (v.mode === 'co') return r() < 0.03 ? { t: 'hint', n: v.i } : v.sel.length === 4 ? { t: 'try', n: v.i } : { t: 'tap', n: v.i, v: pick(r, 16) };
+    const g = GANG[pick(r, GANG.length)].words, fit = v.board.map((w, i) => i).filter((i) => g.includes(v.board[i])); return { t: 'try', n: v.i, w: fit.length >= 4 ? fit.slice(0, 4) : [0, 1, 2, 3].map(() => pick(r, 16)) }; },
+  time: (v, r) => (v.phase === 'show' ? { t: 'next', n: v.n } : { t: 'put', n: v.n, v: pick(r, v.line.length + 1) }),
+  tug: (v, r) => ({ t: 'go', i: v.from, v: pick(r, 2) }),
   swipe: (v, r) => ({ t: 'swipe', i: v.n, yes: r() < 0.5 }),
   talk: (v, r) => ({ t: r() < 0.5 ? 'next' : r() < 0.5 ? 'love' : 'swap', n: v.i }),
   story: (v, r) => (v.phase === 'read' ? { t: 'next' } : { t: 'write', n: v.i, w: r() < 0.1 ? 'x' : 'ein Papagei' }),
@@ -176,6 +196,38 @@ test('Geheimes bleibt beim Gegner verborgen', () => {
   start('know'); g(0, { t: 'pick', step: 'answer', o: 1 }); const v = x.view(1).game.v; assert.equal(v.theirs, null); assert.deepEqual(v.done, [true, false]);
   start('cards'); assert.equal(typeof x.view(1).game.v.theirs, 'number');
   start('memory'); assert.ok(x.view(0).game.v.cards.every((c) => c === -1));
+});
+test('Neue Quizspiele: Inhalte stimmen in sich', () => {
+  const uniq = (l, what) => assert.equal(new Set(l).size, l.length, what + ' doppelt: ' + l.filter((x, i) => l.indexOf(x) !== i));
+  for (const [k, l] of Object.entries(PLACES)) { uniq(l.map((p) => p[1]), k); for (const p of l) { const m = MAPS[k], [x, y] = toMap(k, p[2], p[3]); assert.ok(x > 0 && y > 0 && x < m.w && y < m.h, `${p[1]} liegt neben der Karte`); assert.ok(km(toEarth(k, x, y), [p[2], p[3]]) < 2, p[1]); assert.equal(points(k, gap(k, [x, y], p)), 100, p[1]); } assert.ok(l.length >= 20, k); }
+  uniq(MORE.map((t) => t.name + t.ask), 'Mehr oder weniger'); for (const t of MORE) { uniq(t.rows.map((r) => r[1]), t.name); for (const r of t.rows) assert.ok(Number.isFinite(r[2]) && t.show(r[2]), r[1]); }
+  uniq(POKER.map((q) => q[0]), 'Schätzpoker'); for (const q of POKER) { assert.ok(Number.isInteger(q[1]) && q[1] >= 0, q[0]); assert.ok(q[3] && q[4], q[0]); }
+  uniq(BRAG.map((t) => t.q), 'Große Klappe'); for (const t of BRAG) { uniq(t.list.map((e) => e[0]), t.q); t.list.forEach((e, i) => e.forEach((w) => assert.equal(find(BRAG.indexOf(t), w), i, `${t.q}: ${w}`))); }
+  uniq(GANG.map((g) => g.name), 'Viererbande'); for (const g of GANG) { uniq(g.words, g.name); assert.ok(g.words.length >= 4, g.name); }
+  for (const [k, d] of Object.entries(DECKS)) { uniq(d[2].map((e) => e[2]), k); for (const e of d[2]) assert.ok(Number.isInteger(e[0]) && e[0] < 2027, e[2]); }
+});
+test('Viererbande: jedes Rätsel hat genau eine Lösung', () => {
+  const r = seeded(11), ctx = { rng: r, int: (n) => pick(r, n), shuffle: (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = pick(r, i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; } };
+  for (let n = 0; n < 150; n++) { const q = puzzle(ctx, n % GANG.length, []); assert.equal(new Set(q.sets.flat()).size, 16); assert.equal(solutions(q.sets.flat()).length, 1, q.sets.join(' | ')); }
+});
+test('Tauziehen: Aufgaben sind lösbar, die Antwort steht mal links, mal rechts', () => {
+  const r = seeded(4), side = [0, 0], kinds = new Set(), ctx = { rng: r, int: (n) => pick(r, n), shuffle: (a) => [...a].map((v) => [r(), v]).sort((p, q) => p[0] - q[0]).map((p) => p[1]), fresh: (k, t, n, from = [...Array(t).keys()]) => ctx.shuffle(from).slice(0, n) };
+  for (let i = 0; i < 60; i++) for (const t of tasks(ctx, 30)) { assert.ok(KINDS[t[0]].name); assert.ok(t[2] && t[3] && t[2] !== t[3], t.join()); assert.ok(t[4] === 0 || t[4] === 1); side[t[4]]++; kinds.add(t[0]); if (/^\d+ [+×−-] \d+$/.test(t[1])) { const [a, o, b] = t[1].split(' '); assert.equal(+t[2 + t[4]], o === '+' ? +a + +b : o === '×' ? a * b : a - b, t.join()); } }
+  assert.equal(kinds.size, Object.keys(KINDS).length); assert.ok(Math.abs(side[0] - side[1]) < 500, side.join());
+});
+test('Schätzpoker: Chips gehen nie verloren, Schätzungen bleiben verdeckt', () => {
+  const r = seeded(8), x = room(r); let now = 1e12; x.act(0, { t: 'propose', g: 'poker', o: { hands: 12 } }, now); x.act(1, { t: 'accept', g: 'poker' }, now);
+  for (let k = 0; x.d.phase === 'game'; k++) { assert.ok(k < 20000); const s = x.d.game.s, p = pick(r, 2), v = x.view(p, now).game.v; if (s.phase !== 'show') { assert.equal(s.chips[0] + s.chips[1] + s.in[0] + s.in[1], 2 * CHIPS); assert.equal(v.theirs, null); } assert.ok(s.chips.every((c) => c >= 0)); x.act(p, { t: 'game', seq: x.d.seq, a: BOTS.poker(v, r) }, now); now += 250; x.tick(now, 250, false); }
+});
+test('Tauziehen: Meine Tipps stören Robo nicht beim Nachdenken', () => { // Ändert sich einer dieser Werte, fängt er von vorn an (js/room/solo.js)
+  const keys = eval(readFileSync(new URL('../js/room/solo.js', import.meta.url), 'utf8').match(/const KEYS = (\[.*?\]);/)[1]), x = room(seeded(2)); let now = 1e12; x.act(0, { t: 'propose', g: 'tug' }, now); x.act(1, { t: 'accept', g: 'tug' }, now); while (x.view(1, now).game.v.phase !== 'play') { now += 200; x.tick(now, 200, false); }
+  const sees = () => JSON.stringify(keys.map((k) => x.view(1, now).game.v[k])), before = sees(); for (let i = 0; i < 4; i++) assert.ok(x.act(0, { t: 'game', seq: x.d.seq, a: { t: 'go', i, v: x.d.game.s.r.list[i][4] } }, now)); assert.equal(sees(), before);
+});
+test('Fernweh und Zeitreise verraten vorher nichts', () => {
+  const x = room(seeded(6)), start = (g) => { if (x.d.phase !== 'lobby') x.act(0, { t: 'lobby', seq: x.d.seq }); x.act(0, { t: 'propose', g }); x.act(1, { t: 'accept', g }); }, go = (p, a) => x.act(p, { t: 'game', seq: x.d.seq, a });
+  start('map'); assert.ok(go(0, { t: 'pin', n: 0, x: 200, y: 300, go: 1 })); let v = x.view(1).game.v; assert.deepEqual(v.pin, [null, null]); assert.deepEqual(v.done, [true, false]); assert.equal(v.at, null); assert.equal(v.info, null);
+  start('time'); go(0, { t: 'put', n: 0, v: 0 }); v = x.view(1).game.v; assert.equal(v.year, null); assert.equal(v.put, null); assert.deepEqual(v.done, [true, false]);
+  start('more'); go(0, { n: 0, x: 1 }); v = x.view(1).game.v; assert.equal(v.b[2], null); assert.equal(v.right, null); assert.equal(v.theirs, null); assert.deepEqual(v.done, [true, false]);
 });
 test('Pause hält die Spieluhr an', () => {
   const x = room(seeded(5)); let now = 1e12; x.act(0, { t: 'propose', g: 'quiz' }, now); x.act(1, { t: 'accept', g: 'quiz' }, now);
