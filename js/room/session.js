@@ -37,11 +37,12 @@ class Session {
     const self = this.ch.online ? 'online' : Date.now() - this.startedAt < 9000 ? 'connecting' : 'offline';
     let peer = 'none';
     if (this.peerSeen) peer = this.peerLeft ? 'left' : age > OFFLINE_MS ? 'offline' : this.peerHidden ? 'away' : age > SHAKY_MS ? 'shaky' : 'online';
-    return { self, peer, ago: Date.now() - this.startedAt };
+    // gone: Die andere Person kann gerade nicht mitspielen. Man bleibt trotzdem, wo man ist, und das Spiel wartet.
+    return { self, peer, ago: Date.now() - this.startedAt, gone: self !== 'online' || !['online', 'shaky'].includes(peer), min: this.peerSeen ? Math.floor(age / 60000) : 0 };
   }
 
   checkLink() {
-    const l = this.link(), key = l.self + l.peer + (l.ago > 9000);
+    const l = this.link(), key = l.self + l.peer + l.min + (l.ago > 9000);
     if (key !== this.lastLink) { this.lastLink = key; this.on.link(l); }
   }
 
@@ -185,14 +186,36 @@ export class HostSession extends Session {
   }
 }
 
+// Was der Gast schon entschieden hat, der Ersteller aber noch nicht weiß, zeigt sein Handy vorab: zurück zur Lobby, Revanche, Vorschlag.
+export function expect(view, acts) {
+  const v = structuredClone(view);
+  for (const { a } of acts) {
+    const same = a.seq === v.seq;
+    if (a.t === 'lobby' && same && v.phase !== 'lobby') Object.assign(v, { phase: 'lobby', game: null, result: null, proposal: null, cup: null });
+    else if (a.t === 'again' && same && v.phase === 'result') v.again[1] = true;
+    else if (a.t === 'cup' && same && v.phase === 'cup' && a.i === v.cup.i && !a.swap) v.cup.ok[1] = true;
+    else if (a.t === 'game' && same && a.a?.t === '_next' && v.game?.v.series?.show) v.game.v.series.ok[1] = true;
+    else if (a.t === 'propose' && v.phase === 'lobby' && v.proposal?.by !== 0) v.proposal = { g: a.g, by: 1, o: a.o, at: 0, left: 0 };
+    else if (a.t === 'decline' && v.proposal?.by === 1 && v.proposal.g === a.g) v.proposal = null;
+  }
+  return v;
+}
+
 export class GuestSession extends Session {
   role = 'g';
   chat = new Chat(1);
   rev = 0; epoch = 0; k = 0; pending = []; sentAt = 0;
 
+  constructor(code, me, on) {
+    super(code, me, on);
+    // Den letzten Stand merkt sich auch der Gast. So ist er nach dem Neuladen sofort wieder drin, auch wenn der Ersteller gerade weg ist.
+    const old = store.get('guest'); if (old?.code === code && old.id === me.id && old.v === VERSION) this.view = { ...old.view, paused: true };
+  }
+
   start() {
     super.start();
     this.timers.push(setInterval(() => this.#resend(), 400));
+    if (this.view) this.on.view(this.view);
   }
 
   pingData() { return { rev: this.rev, ep: this.epoch, v: VERSION, name: this.me.name }; }
@@ -200,6 +223,13 @@ export class GuestSession extends Session {
   act(a) {
     this.pending.push({ k: ++this.k, a });
     this.#send();
+    if (this.view && this.link().gone) this.on.view(expect(this.view, this.pending)); // wartet, bis der Ersteller zurück ist
+  }
+
+  #keep() {
+    if (this.saving) return;
+    const save = () => { clearTimeout(this.saving); this.saving = 0; document.removeEventListener('visibilitychange', save); store.set('guest', { code: this.code, id: this.me.id, v: VERSION, view: this.view }); };
+    this.saving = setTimeout(save, 700); document.addEventListener('visibilitychange', save);
   }
 
   #send() {
@@ -213,13 +243,13 @@ export class GuestSession extends Session {
   receive(m) {
     if (m.t === 'no') {
       if (m.to !== this.me.id) return;
-      if (m.why === 'full' && this.view) return;
+      if (m.why === 'full' && this.live) return;
       this.stop(m.why, m.v > VERSION);
       return;
     }
     if (m.t === 'bye') { this.peerLeft = true; this.checkLink(); return; }
     this.seen(m);
-    if (this.view && (m.t === 'ping' || (m.t === 'chat' && m.to === this.me.id))) this.hear(m);
+    if (this.live && (m.t === 'ping' || (m.t === 'chat' && m.to === this.me.id))) this.hear(m);
     if (m.t === 'ping') {
       if (m.v !== VERSION) { this.stop('version', m.v > VERSION); return; }
       if (m.rev !== this.rev || m.ep !== this.epoch) this.ping();
@@ -227,8 +257,8 @@ export class GuestSession extends Session {
       if (m.ep === this.epoch && m.rev <= this.rev) return;
       this.rev = m.rev; this.epoch = m.ep;
       if (m.ack.sid === this.ch.sid) this.pending = this.pending.filter((x) => x.k > m.ack.k);
-      this.view = m.view;
-      this.on.view(m.view);
+      this.view = m.view; this.live = true; this.#keep();
+      this.on.view(this.pending.length ? expect(m.view, this.pending) : m.view);
     } else if (m.t === 'fx') this.on.fx(m.d);
   }
 }

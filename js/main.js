@@ -174,8 +174,8 @@ function enter(code, create = false) {
   // Alte Räume aufräumen, der letzte eigene bleibt.
   if (create) { const old = store.get('hosted'); if (old && old !== code) store.del('room:' + old); store.set('hosted', code); }
   store.set('last', { code, with: store.get('last')?.code === code ? store.get('last').with : null });
-  view = null; link = null; screen = null;
-  const on = { chat: chat.news, view: onView, link: (l) => { link = l; render(); }, fx: onFx, problem: onProblem, joined: (n) => { toast(`${n} ist da!`); play('join'); buzz(30); } };
+  view = null; link = null; screen = null; missed = 0;
+  const on = { chat: chat.news, view: onView, link: onLink, fx: onFx, problem: onProblem, joined: (n) => { toast(`${n} ist da!`); play('join'); buzz(30); } };
   session = isHost ? new HostSession(code, me, on) : new GuestSession(code, me, on);
   session.start();
   if (location.hostname === 'localhost') window.__session = session; // für automatische Tests
@@ -218,6 +218,16 @@ async function share() {
 async function copy() {
   const url = inviteUrl();
   try { await navigator.clipboard.writeText(url); toast('Link kopiert'); } catch { toast(`Kopieren ging nicht. Code: ${session.code}`, 5000); }
+}
+
+// ---------- Ist die andere Person da? ----------
+const gone = () => !session?.solo && !!link?.gone;
+let missed = 0; // seit wann die andere Person weg ist
+function onLink(l) {
+  const old = link; link = l;
+  if (['offline', 'left'].includes(l.peer)) missed ||= Date.now();
+  else if (l.peer === 'online' && l.self === 'online') { if (missed && old && view?.players[1]) { toast(`${other()} ist wieder da!`); play('join'); } missed = 0; }
+  render();
 }
 
 // ---------- Neuer Stand ----------
@@ -270,10 +280,11 @@ function renderInvite() {
     : link?.self === 'connecting' ? 'Raum wird geöffnet …' : 'Teile den Link und komm dann hierher zurück. Sobald ihr beide da seid, geht es los.';
 }
 
+const ago = () => (!link.min ? '' : link.min < 60 ? `, seit ${link.min} Min.` : link.min < 1440 ? `, seit ${Math.floor(link.min / 60)} Std.` : ', schon länger');
 function linkText() {
   if (!link) return '';
   if (link.self !== 'online') return 'Du bist offline. Wir verbinden dich neu …';
-  return { shaky: 'Verbindung wackelt …', away: `${other()} ist kurz weg`, offline: `${other()} ist gerade nicht da`, left: `${other()} hat den Raum verlassen`, none: `Warte auf ${other()} …`, online: '' }[link.peer];
+  return { shaky: 'Verbindung wackelt …', away: `${other()} ist kurz weg`, offline: `${other()} ist gerade offline${ago()}`, left: `${other()} ist gerade nicht im Raum${ago()}`, none: `Warte auf ${other()} …`, online: '' }[link.peer];
 }
 
 // ---------- Spieleabend: der Plan zwischen den Spielen ----------
@@ -283,7 +294,7 @@ function renderCup() {
   if (s.key !== key) {
     const first = !s.key, top = s.el.querySelector('.strips')?.scrollTop; s.key = key;
     fill(s.el, h('div.topline', h('button.round', { 'aria-label': 'Spieleabend beenden', svg: I.close, onclick: askLeave })), s.net = h('div.netline'),
-      plan(c, view.me, view.players.map((p) => p.name), first && was === 'game', { ready: () => { play('good'); act({}); }, swap: () => { play('flip'); act({ swap: true }); }, leave: () => session.act({ t: 'lobby', seq: view.seq }) }));
+      plan(c, view.me, view.players.map((p) => p.name), first && was === 'game', { ready: () => { play('good'); act({}); }, swap: () => { if (!there()) return; play('flip'); act({ swap: true }); }, leave: () => session.act({ t: 'lobby', seq: view.seq }) }));
     const list = s.el.querySelector('.strips'), now = list.querySelector('.nextup'); if (now) list.scrollTop = Math.max(0, now.offsetTop - list.offsetTop - 44); else if (top) list.scrollTop = top;
     if (first && was === 'game') { if (c.over) { const w = c.w[view.me] > c.w[1 - view.me]; play(w ? 'win' : 'lose'); if (w) { party(); buzz([30, 50, 30, 50, 120]); } } else play('flip'); }
     else if (first) { const el = h('div.intro', { 'aria-hidden': 'true' }, nameOf('div', 'cup', 0.2, 1.25)); s.el.append(el); setTimeout(() => el.remove(), 850); }
@@ -346,15 +357,15 @@ function renderLobby() {
 
 // ---------- Eigene Seite jedes Spiels ----------
 const chosen = (id) => cleanOptions(META[id].options, (view.proposal?.g === id && view.proposal.by !== view.me && view.proposal.o) || store.get('opt:' + id) || {}); // bei einem Vorschlag gilt erst mal, was der andere eingestellt hat
-const there = () => session.solo || ['online', 'shaky'].includes(link?.peer) || void toast(linkText() || 'Keine Verbindung');
+const there = () => !gone() || void toast(linkText() || 'Keine Verbindung');
 let dropped = false; // selbst abgelehnt oder zurückgezogen, dann keine Meldung
 function drop() { const { g, by } = view.proposal; dropped = true; play('tap'); session.act({ t: 'decline', g, by }); }
 function hub(id) {
   loadView(id).catch(() => {});
   const mt = META[id], best = gameStats(id).best, t = view.tally[id] || [0, 0], m = view.me, o = 1 - m, opt = chosen(id);
-  const pick = (k, v) => { opt[k] = v; store.set('opt:' + id, opt); };
+  const hintOf = {}, pick = (k, v) => { opt[k] = v; store.set('opt:' + id, opt); };
   const go = () => {
-    if (!there()) return;
+    if (m === 0 && !there()) return; // ein Vorschlag des Gasts darf warten
     play('good'); if (m === 1) picked = null; // zurück zur Wand, dort klebt der Vorschlag
     session.act({ t: 'propose', g: id, o: opt }); render();
   };
@@ -367,7 +378,7 @@ function hub(id) {
         h('p.tagline', mt.tagline),
         t[0] + t[1] > 0 && h('div.record', won(m, 'Du'), won(o, other())),
         mt.best && best !== null && h('p.bestline', `${mt.best[0]}: `, h('b', `${best}${mt.best[1] === '%' ? ' %' : mt.best[1] ? ' ' + mt.best[1] : ''}`)),
-        Object.entries(mt.options).map(([k, d]) => { const row = h('div.seg', { role: 'group', 'aria-label': d.label }, d.values.map(([v, text]) => h('button', { class: opt[k] === v ? 'on' : '', 'aria-pressed': String(opt[k] === v), onclick: (e) => { pick(k, v); play('tap'); [...row.children].forEach((x) => { x.classList.toggle('on', x === e.currentTarget); x.setAttribute('aria-pressed', String(x === e.currentTarget)); }); } }, text))); return h('div.optrow', h('label', d.label), row); }),
+        Object.entries(mt.options).sort((a, b) => !!b[1].info - !!a[1].info).map(([k, d]) => { const row = h('div.seg', { role: 'group', 'aria-label': d.label }, d.values.map(([v, text]) => h('button', { class: opt[k] === v ? 'on' : '', 'aria-pressed': String(opt[k] === v), onclick: (e) => { pick(k, v); play('tap'); if (d.info) hintOf[k].textContent = d.info[v]; [...row.children].forEach((x) => { x.classList.toggle('on', x === e.currentTarget); x.setAttribute('aria-pressed', String(x === e.currentTarget)); }); } }, text))); return h('div.optrow', h('label', d.label), row, d.info && (hintOf[k] = h('p.optinfo', d.info[opt[k]]))); }),
         h('h2', 'So geht’s'), h('ol.how', mt.rules.map((x) => h('li', h('span', x)))))),
     h('div.offer'), h('div.dock', h('button.btn.main.go', { onclick: go }, go2(session.solo ? (mt.co ? 'Ausprobieren' : 'Spielen') : m === 0 ? 'Starten' : 'Vorschlagen')))) }));
 }
@@ -376,11 +387,11 @@ const mini = (id) => h('div.mposter.tone', { style: tone(id) }, nameOf('h3', id,
 // Was der Gast vorschlägt, steht unten als Meldung: beim Ersteller zum Starten, beim Gast zum Zurückziehen. Beide können weiter stöbern.
 function renderOffer() {
   const box = document.querySelector('.offer'); if (!box) return;
-  const pr = !session.solo && view?.phase === 'lobby' && view.proposal?.by === 1 && view.proposal, mine = view.me === 1, here = picked === pr?.g, key = pr ? JSON.stringify([pr.g, pr.o, other(), here]) : '';
+  const pr = !session.solo && view?.phase === 'lobby' && view.proposal?.by === 1 && view.proposal, mine = view.me === 1, here = picked === pr?.g, key = pr ? JSON.stringify([pr.g, pr.o, other(), here, gone()]) : '';
   if (box.dataset.k === key) return;
   box.dataset.k = key; if (!key) { box.replaceChildren(); return; }
   const { g, o } = pr, mt = META[g], who = h('small', mine ? 'Dein Vorschlag' : `${other()} schlägt ${here ? 'das ' : ''}vor`), no = h('button.round', { 'aria-label': mine ? 'Vorschlag zurückziehen' : 'Vorschlag ablehnen', svg: I.close, onclick: drop }); loadView(g).catch(() => {});
-  const see = h('button.what', { 'aria-label': `${mt.name} ansehen`, disabled: here, onclick: () => detail(g, see) }, !here && h('span.pic.tone', { style: tone(g) }, h('span.ico', { svg: ART[g] })), h('span', who, !here && [h('b', mt.name), h('em', mine ? `${other()} entscheidet` : tagText(g, o))]));
+  const see = h('button.what', { 'aria-label': `${mt.name} ansehen`, disabled: here, onclick: () => detail(g, see) }, !here && h('span.pic.tone', { style: tone(g) }, h('span.ico', { svg: ART[g] })), h('span', who, !here && [h('b', mt.name), h('em', mine ? (gone() ? `Wartet, bis ${other()} wieder da ist` : `${other()} entscheidet`) : tagText(g, o))]));
   fill(box, h('div.ticket.tone.paper-tone', { class: `${pc(1)}${here ? ' slim' : ''}`, role: 'status' }, see, !mine && !here && (picked ? h('button.btn', { onclick: () => detail(g, see) }, 'Ansehen') : h('button.btn.main', { onclick: () => { if (!there()) return; play('good'); session.act({ t: 'propose', g, o }); } }, 'Starten')), no));
 }
 
@@ -400,7 +411,7 @@ function renderSheets() {
   if (tuning) { settings(); return; }
   const close = () => { asking = false; render(); };
   if (!view || !view.players[1]) { sheet(null); return; }
-  const o = other(), gone = ['offline', 'left', 'none'].includes(link?.peer) || link?.self === 'offline';
+  const o = other(), lost = gone(), missing = lost && h('p.hint.lost', linkText());
 
   if (asking) {
     const g = view.phase !== 'lobby', alone = session.solo, out = alone ? 'Üben beenden' : 'Raum verlassen';
@@ -413,26 +424,18 @@ function renderSheets() {
       h('button.btn.quiet', { onclick: () => { asking = false; leave(); } }, out)], { dismiss: close });
     return;
   }
-  if (gone && view.phase !== 'lobby') {
-    const self = link?.self === 'offline';
-    sheet('gone' + self + link?.peer, () => [h('h2', self ? 'Du bist offline' : link?.peer === 'left' ? `${o} ist gegangen` : `Verbindung zu ${o} verloren`),
-      h('p.hint', self ? 'Prüfe WLAN oder mobile Daten. Euer Spiel ist pausiert und gespeichert.' : 'Euer Spiel ist pausiert und gespeichert. Es geht weiter, sobald ihr beide wieder da seid.'),
-      h('button.btn.main', { onclick: () => { session.reconnect(); toast('Verbinde neu …'); } }, 'Neu verbinden'),
-      h('button.btn', { onclick: share }, 'Link nochmal teilen'), h('button.btn.quiet', { onclick: askLeave }, 'Beenden')]);
-    return;
-  }
   if (view.phase === 'result') {
     if (Date.now() < resultAt) { sheet(null); return; }
     const w = view.result.winner, m = view.me, cup = view.cup, sum = cup ? cup.w : view.score, add = cup ? worth(cup, cup.i) : 1, again = (t) => { const text = cup ? 'Weiter' : t; return [h('button.btn.main.pulse', { disabled: view.again[m], onclick: () => session.act({ t: 'again', seq: view.seq }) }, view.again[m] ? `Warte auf ${o} …` : view.again[1 - m] && !cup ? `${text} annehmen` : text),
-      view.again[1 - m] && !view.again[m] && h('p.hint', cup ? `${o} ist schon weiter.` : `${o} ist dabei!`), cup ? h('button.btn.quiet', { onclick: askLeave }, 'Spieleabend beenden') : h('button.btn', { onclick: () => session.act({ t: 'lobby', seq: view.seq }) }, 'Zur Lobby')]; };
+      view.again[1 - m] && !view.again[m] && h('p.hint', cup ? `${o} ist schon weiter.` : `${o} ist dabei!`), missing, cup ? h('button.btn.quiet', { onclick: askLeave }, 'Spieleabend beenden') : h('button.btn', { onclick: () => session.act({ t: 'lobby', seq: view.seq }) }, 'Zur Lobby')]; };
     if (view.result.co) { // gemeinsam geschafft: kein Sieger, kein Punktestand
       const r = view.result, pic = game?.inst.picture;
-      sheet('result' + view.seq + view.again, () => [poster('h2', r.title, r.head || [r.title], 0.19, 1.2), r.text && h('p.lead', r.text), pic && h('div.keepsake', pic(), h('button.btn.main', { onclick: () => savePicture(pic(), META[view.game.id].name) }, 'Bild sichern')),
+      sheet('result' + view.seq + view.again + lost, () => [poster('h2', r.title, r.head || [r.title], 0.19, 1.2), r.text && h('p.lead', r.text), pic && h('div.keepsake', pic(), h('button.btn.main', { onclick: () => savePicture(pic(), META[view.game.id].name) }, 'Bild sichern')),
         r.rows && h('table.rows', r.rows.map((x) => h('tr', h('th', x[0]), h('td', /^@[01]$/.test(x[1]) ? view.players[x[1][1]].name : x[1])))), prize?.record && h('p.new', `Neuer Rekord: ${prize.record} ${META[view.game.id].best[1]}`),
         again('Nochmal')], { soft: true, cls: 'co', style: tone(view.game.id) });
       return;
     }
-    sheet('result' + view.seq + view.again, () => {
+    sheet('result' + view.seq + view.again + lost, () => {
       const id = view.game.id, mt = META[id], pz = prize, counted = shownWin === view.seq, was = (p) => sum[p] - (p === w && !counted ? add : 0); shownWin = view.seq;
       const box = h('div.final'), side = (p) => { const num = h('div.num', was(p)), el = h('div', { class: pc(p), style: { '--sh': share2(was(p), was(1 - p)) } }, h('div.who', view.players[p].name), num); if (!counted && w >= 0) setTimeout(() => { el.style.setProperty('--sh', share2(sum[p], sum[1 - p])); if (p !== w) return; num.textContent = sum[p]; bump(num, 1.5); if (num.isConnected) hit(num, { p, mine: p === m, lv: 2, text: `+${add}` }); }, 560); return el; };
       fill(box, side(m), side(1 - m));
@@ -448,12 +451,12 @@ function renderSheets() {
   if (se?.show) {
     if (Date.now() < resultAt) { sheet(null); return; }
     const m = view.me, w = se.show.winner, side = (p) => h('div', { class: pc(p), style: { '--sh': share2(se.w[p], se.w[1 - p]) } }, h('div.who', view.players[p].name), h('div.num', se.w[p]));
-    sheet(`set${view.seq}/${se.n}/${se.ok}`, () => [((t) => poster('h2', t, [t], 0.16, 1.1))(w < 0 ? 'Satz für niemanden' : w === m ? 'Satz für dich!' : `Satz für ${o}!`), h('p.hint', se.show.text), h('div.final', side(m), side(1 - m)),
-      h('button.btn.main', { disabled: se.ok[m], onclick: () => session.act({ t: 'game', seq: view.seq, a: { t: '_next' } }) }, se.ok[m] ? `Warte auf ${o} …` : 'Nächster Satz')], { soft: true, cls: w < 0 ? 'even paper-tone' : `won ${pc(w)}` });
+    sheet(`set${view.seq}/${se.n}/${se.ok}/${lost}`, () => [((t) => poster('h2', t, [t], 0.16, 1.1))(w < 0 ? 'Satz für niemanden' : w === m ? 'Satz für dich!' : `Satz für ${o}!`), h('p.hint', se.show.text), h('div.final', side(m), side(1 - m)),
+      h('button.btn.main', { disabled: se.ok[m], onclick: () => session.act({ t: 'game', seq: view.seq, a: { t: '_next' } }) }, se.ok[m] ? `Warte auf ${o} …` : 'Nächster Satz'), missing], { soft: true, cls: w < 0 ? 'even paper-tone' : `won ${pc(w)}` });
     return;
   }
   const pr = view.phase === 'lobby' && !session.solo && view.proposal;
-  if (pr && pr.by === 0) { // der Ersteller startet, kurzer Vorlauf
+  if (pr && pr.by === 0 && !lost) { // der Ersteller startet, kurzer Vorlauf
     const { g, left } = pr, mt = META[g], mine = view.me === 0, tag = tagText(g, pr.o); loadView(g).catch(() => {});
     if (!mine) picked = null;
     const say = (t) => session.act({ t, g });
@@ -482,8 +485,8 @@ function renderGame() {
       me: m, names: view.players.map((p) => p.name), code: view.code, seq: view.seq,
       act: (a) => session?.act({ t: 'game', seq: api.seq, a }),
       fx: (d) => session?.fx({ g: api.seq, d }),
-      left: () => (!game?.until ? 0 : view.paused || view.phase !== 'game' ? game.frozen : Math.max(0, game.until - Date.now())),
-      paused: () => !!view?.paused, over: () => view?.phase === 'result', toast, buzz, burst, pop, shake, bump, step, lastLeft: 0,
+      left: () => (!game?.until ? 0 : view.paused || game.held || view.phase !== 'game' ? game.frozen : Math.max(0, game.until - Date.now())),
+      paused: () => !!view?.paused || !!game?.held, over: () => view?.phase === 'result', toast, buzz, burst, pop, shake, bump, step, lastLeft: 0,
       play: (n) => { if (n === 'bad') snap(); play(n); },
       hit: (t, x = {}) => hit(t, { p: m, ...x }),
     };
@@ -503,7 +506,18 @@ function renderGame() {
     game.was = prev ? prev.turn : null; game.fresh = !!prev;
     head();
   }
-  game.net.textContent = linkText();
+  hold();
+}
+
+// Ist die andere Person weg, bleibt das Spiel sichtbar stehen und wartet. Unten steht, was los ist.
+function hold() {
+  const on = gone() && view.phase === 'game', self = link?.self !== 'online', stage = screen.el.querySelector('.stage'), key = on ? linkText() : '';
+  if (on !== !!game.held) { if (on) game.frozen = game.api.left(); else if (game.until && !view.paused) game.until = Date.now() + game.frozen; game.held = on; }
+  game.net.textContent = on ? '' : linkText(); stage.inert = on; screen.el.classList.toggle('held', on);
+  if (game.why === key) return; game.why = key; game.card?.remove(); game.card = null; if (!on) return;
+  game.card = h('div.holdon', { role: 'status' }, h('b', self ? 'Du bist gerade offline' : key), h('p', self ? 'Wir verbinden dich neu. Das Spiel wartet so lange.' : 'Das Spiel wartet hier und geht von selbst weiter.'),
+    h('div', self ? h('button.btn', { onclick: () => { session.reconnect(); toast('Verbinde neu …'); } }, 'Jetzt neu verbinden') : h('button.btn', { onclick: share }, 'Link schicken'), h('button.btn', { onclick: askLeave }, 'Beenden')));
+  screen.el.append(game.card);
 }
 
 // Hinweiszeile: füllt immer die ganze Breite.

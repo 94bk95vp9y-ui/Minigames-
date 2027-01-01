@@ -7,13 +7,14 @@ import { GAMES } from '../js/games/rules.js';
 import { PUZZLES } from '../js/games/emoji/puzzles.js';
 import { common } from '../js/games/bomb/words.js';
 import { problem } from '../js/games/bomb/rules.js';
+import { load as loadWords } from '../js/games/bomb/words.js';
 import { lanes } from '../js/games/piano/rules.js';
 import { can } from '../js/games/nine/rules.js';
 import { botMove } from '../js/games/bots.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const PORT = +(process.env.PORT || 8300), EXTRA = process.env.BROKER; // z. B. BROKER=ws://localhost:9001 für einen anderen Broker
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-await web(PORT);
+await web(PORT); await loadWords();
 const browser = await chromium.launch();
 let nextPort = PORT + 1000;
 
@@ -104,18 +105,17 @@ const PARTS = {
     await x.until('Gast wieder verbunden', () => A.evaluate(() => window.__session.link().peer === 'online'));
     assert.deepEqual((await x.s()).h, before.h);
     await B.reload(); await B.waitForSelector('.game'); // Gast lädt neu
-    await line(await x.turn()); await wait(300);
-    assert.equal((await x.s()).h.filter((k) => k >= 0).length, 2);
+    await line(await x.turn()); await x.until('zweiter Strich', async () => (await x.s()).h.filter((k) => k >= 0).length === 2);
     if (!EXTRA) { // Ein Vermittler fällt aus: niemand merkt es
       await x.brokers[0].stop(); await wait(300);
       await line(await x.turn()); assert.equal((await x.s()).h.filter((k) => k >= 0).length, 3);
       await x.brokers[1].stop(); // Beide weg
-      await B.getByText('Du bist offline', { exact: true }).waitFor({ timeout: 20000 });
+      await B.getByText('Du bist gerade offline').waitFor({ timeout: 20000 });
       // Zug in der Funkstille geht nicht verloren
       const s = await x.s(); const guest = s.turn === 1;
       if (guest) await x.act(B, { t: 'game', seq: (await x.room()).seq, a: { d: 'h', i: s.h.indexOf(-1) } });
       await broker(x.ports[1]);
-      await B.locator('.sheet').waitFor({ state: 'detached', timeout: 25000 }); await A.locator('.sheet').waitFor({ state: 'detached', timeout: 25000 });
+      await B.locator('.holdon').waitFor({ state: 'detached', timeout: 25000 }); await A.locator('.holdon').waitFor({ state: 'detached', timeout: 25000 });
       if (guest) await x.until('Zug nachgeliefert', async () => (await x.s()).h.filter((k) => k >= 0).length === 4);
     }
     return x;
@@ -130,7 +130,7 @@ const PARTS = {
     await B.getByRole('heading', { name: 'Woanders geöffnet' }).waitFor();
     // Gast verlässt den Raum, ein anderes Gerät übernimmt den Platz
     await B2.getByLabel('Raum verlassen').tap(); await B2.locator('.sheet').getByRole('button', { name: 'Raum verlassen' }).tap();
-    await A.getByText('Lea hat den Raum verlassen').waitFor();
+    await A.getByText('Lea ist gerade nicht im Raum').waitFor();
     await C.getByText('Nochmal versuchen').tap(); await C.waitForSelector('.lobby');
     await A.getByText('Max ist da!').waitFor();
     // Falscher Code
@@ -411,6 +411,16 @@ PARTS['Offline starten, Update einspielen, kaputter Start'] = async () => {
   return { errors };
 };
 
+PARTS['Ersteller weg: Der Gast bleibt im Spiel und in der Lobby'] = async () => {
+  const x = await pair(), { A, B } = x; await x.start('connect', { wins: 1 }); const url = A.url(), off = () => A.goto('about:blank');
+  await off(); await B.getByText('Tom ist gerade offline').waitFor({ timeout: 20000 }); assert.ok(await B.locator('.stage').evaluate((e) => e.inert)); assert.ok(await B.locator('.game').isVisible());
+  await B.reload(); await B.locator('.game .holdon').waitFor(); // auch nach dem Neuladen noch im Spiel
+  await A.goto(url); await A.waitForSelector('.game'); await B.locator('.holdon').waitFor({ state: 'detached' }); assert.ok(!(await B.locator('.stage').evaluate((e) => e.inert)));
+  await off(); await B.getByText('Tom ist gerade offline').waitFor({ timeout: 20000 }); await B.locator('.holdon').getByText('Beenden').tap(); await B.getByRole('button', { name: 'Zur Lobby' }).tap(); await B.locator('.lobby .linkline').getByText('Tom ist gerade offline').waitFor();
+  await B.locator('.gcard', { has: B.getByRole('heading', { name: 'Billard', exact: true }) }).tap(); await B.getByRole('button', { name: 'Vorschlagen' }).tap(); await B.getByText('Wartet, bis Tom wieder da ist').waitFor();
+  await A.goto(url); await A.locator('.offer').getByText('Lea schlägt vor').waitFor(); assert.equal((await x.room()).phase, 'lobby'); await A.locator('.offer').getByRole('button', { name: 'Starten' }).tap(); await B.waitForSelector('.game');
+  return x;
+};
 PARTS['Chat und Wortbombe'] = async () => {
   const x = await pair(), { A, B } = x, box = (p) => p.getByLabel('Nachricht', { exact: true }), knob = (p) => p.locator('#chat .talk'), texts = (p) => p.locator('.msg').evaluateAll((l) => l.map((e) => e.lastChild.textContent));
   const write = async (p, t) => { await box(p).fill(t); await p.getByLabel('Senden', { exact: true }).tap(); }, chat = async (p, t) => { await knob(p).tap(); await write(p, t); await knob(p).tap(); };
@@ -439,6 +449,10 @@ PARTS['Chat und Wortbombe'] = async () => {
     const s = await x.s(), p = s.turn ? B : A, w = common(s.pre, s.used).filter((k) => !problem(s, k) && /^[a-zäöü]+$/.test(k))[i];
     for (const c of w.slice(s.pre.length).toUpperCase()) await p.locator('.bkeys button', { hasText: new RegExp(`^${c}$`) }).tap();
     await p.getByLabel('Wort abschicken').tap(); await x.until('Wort zählt', async () => (await x.s()).used.length === i + 1);
+  }
+  { // Tippfehler in einem langen Wort: Es zählt trotzdem, und beide sehen, was gezählt wurde
+    const s = await x.s(), p = s.turn ? B : A, w = common(s.pre, s.used).filter((k) => !problem(s, k) && /^[a-zäöü]{8}$/.test(k))[0], t = w.slice(0, -2) + w.at(-1) + w.at(-2);
+    if (w && problem(s, t)) { for (const c of t.slice(s.pre.length).toUpperCase()) await p.locator('.bkeys button', { hasText: new RegExp(`^${c}$`) }).tap(); await p.getByLabel('Wort abschicken').tap(); await x.until('Tippfehler zählt', async () => (await x.s()).used.length === 5); await p.getByText(`${t.toUpperCase()} → `).waitFor(); }
   }
   const s = await x.s(); await x.until('Explosion', async () => (await x.s()).hearts[s.turn] === 2, 20000);
   return x;

@@ -32,7 +32,7 @@ Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`)
 - Die Handys tauschen Nachrichten über öffentliche MQTT-Vermittler aus (`js/config.js`). Alle werden gleichzeitig genutzt, einer reicht.
 - Aus dem Raum-Code entstehen Schlüssel und Kanalname. Alles ist verschlüsselt (AES-GCM). Ein sechsstelliger Code reicht für Spielzüge, nicht für Geheimnisse.
 - Wer den Raum erstellt, führt Regeln und Punktestand. Der Stand liegt nur im Browser dieses Handys. Der Gast schickt Aktionen und wiederholt sie, bis sie bestätigt sind.
-- Fehlt jemand, pausiert das Spiel samt Uhr und geht danach weiter.
+- Fehlt jemand, bleibt die andere Person im Spiel oder in der Lobby und sieht, dass gerade jemand offline ist. Spiel und Uhr warten und laufen danach von selbst weiter.
 - `sw.js` legt jede veröffentlichte Version komplett auf dem Handy ab. Danach startet die Seite sofort, auch bei schlechtem Netz, und gegen Robo sogar offline. Neue Versionen werden im Hintergrund geladen und beim nächsten Start benutzt. Die Dateiliste findet `sw.js` selbst, sie muss nicht gepflegt werden.
 - `js/guard.js` erkennt einen kaputten Start und lädt alles frisch.
 
@@ -50,7 +50,7 @@ Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`)
 
 ## Eigene Fragen und Wörter
 
-Einfach Zeilen ergänzen in `js/games/know/questions.js`, `quiz/questions.js`, `draw/words.js`, `word/words.js`, `talk/cards.js`, `swipe/ideas.js`, `wave/scales.js`, `code/words.js` oder `canvas/themes.js`. Das Repository ist öffentlich lesbar, also nichts Privates eintragen. Danach `VERSION` in `js/config.js` erhöhen. Das ältere Handy lädt dann von selbst neu, wenn ihr euch trefft.
+Einfach Zeilen ergänzen in `js/games/know/questions.js`, `quiz/questions.js`, `quiz/more.js`, `quiz/shows.js`, `draw/words.js`, `word/words.js`, `talk/cards.js`, `swipe/ideas.js`, `wave/scales.js`, `code/words.js` oder `canvas/themes.js`. Das Repository ist öffentlich lesbar, also nichts Privates eintragen. Danach `VERSION` in `js/config.js` erhöhen. Das ältere Handy lädt dann von selbst neu, wenn ihr euch trefft.
 
 ## Neues Spiel ergänzen
 
@@ -87,5 +87,7 @@ node tests/server.js     # lokal ausprobieren
 ```
 
 Wörterbuch (`js/games/dict.js`): Auszug aus dem npm-Paket `all-the-german-words` (MIT), nach Häufigkeit gefiltert mit den Listen aus `hermitdave/FrequencyWords`.
+
+Großes Wörterbuch der Wortbombe (`js/games/bigdict.js`, 1,9 Millionen Wörter): gebaut mit `tools/build-words.mjs` aus `all-the-german-words` (MIT), [`enz/german-wordlist`](https://github.com/enz/german-wordlist) (CC0), Namen aus `@faker-js/faker` (MIT), Städten aus `all-the-cities` (MIT) und der eigenen Liste `tools/extra-words.txt` (Marken, Leute, Alltag). Fehlt ein Wort: dort eintragen und neu bauen.
 
 Schriften: Anybody und Familjen Grotesk, SIL Open Font License (siehe `fonts/`).

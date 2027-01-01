@@ -17,7 +17,8 @@ import { FACTS, GUESSES, TABLES, LANDS, GROUPS, RIDDLES, flag } from '../js/game
 import { QUESTIONS } from '../js/games/know/questions.js';
 import { isWord } from '../js/games/dict.js';
 import { common, load, known } from '../js/games/bomb/words.js';
-import { problem, similar } from '../js/games/bomb/rules.js';
+import { problem, similar, read } from '../js/games/bomb/rules.js';
+import { expect } from '../js/room/session.js';
 import { LEVELS } from '../js/games/bomb/prompts.js';
 import { START, legal, apply } from '../js/games/chess/engine.js';
 import { run } from '../js/games/pool/physics.js';
@@ -39,7 +40,7 @@ const BOTS = {
   connect: (v, r) => ({ c: pick(r, 7), use: r() < 0.1 ? 'bomb' : r() < 0.1 ? 'block' : undefined }),
   boxes: (v, r) => ({ d: r() < 0.5 ? 'h' : 'v', i: pick(r, v.h.length) }),
   memory: (v, r) => ({ i: pick(r, v.cards.length) }),
-  ships: (v, r) => v.phase === 'place' ? { t: 'place', f: randomFleet(r) } : { t: 'shoot', i: pick(r, 100), w: r() < 0.1 ? ['radar', 'torpedo', 'luft'][pick(r, 3)] : undefined },
+  ships: (v, r) => v.phase === 'place' ? { t: 'place', f: randomFleet(r) } : v.salvo ? { t: 'shoot', l: v.myShots.map((x, i) => (x ? -1 : i)).filter((i) => i >= 0).sort(() => r() - 0.5).slice(0, v.salvo[v.turn]) } : { t: 'shoot', i: pick(r, 100), w: r() < 0.1 ? ['radar', 'torpedo', 'luft'][pick(r, 3)] : undefined },
   dice: (v, r) => { const x = r(); return x < 0.3 ? { t: 'roll' } : x < 0.5 ? { t: 'keep', i: pick(r, 5), on: r() < 0.5 } : { t: 'score', f: pick(r, 13) }; },
   cards: (v, r) => { const x = r(); return x < 0.1 ? { t: 'call' } : x < 0.15 ? { t: 'catch' } : x < 0.25 ? { t: 'draw' } : x < 0.35 ? { t: 'pass' } : { t: 'play', id: v.hand[pick(r, v.hand.length)]?.id, c: pick(r, 4) }; },
   word: (v, r) => { const L = listFor(v.len); return v.phase === 'show' ? { t: 'next' } : { t: 'guess', w: L[pick(r, L.length)] }; },
@@ -222,6 +223,16 @@ test('Quiz: Ansage überspringen, Rätsel und Sortieren zählen richtig', () => 
   jump({ k: 'mc', l: 2, g: 'riddle' }); const good = s.order.indexOf(0); g(0, { t: 'pick', o: good, left: 20000 }); now += 16500; g(1, { t: 'pick', o: good, left: 0 }); assert.deepEqual(s.gain, [300, 120]);
   jump({ k: 'sort' }); const want = ranked(s.q); assert.ok(!g(0, { t: 'pick', o: [1, 1, 1, 1] })); g(0, { t: 'pick', o: want }); g(1, { t: 'pick', o: [want[1], want[0], want[2], want[3]] }); assert.deepEqual(s.gain, [300, 100]);
 });
+test('Schiffe: Heiß & kalt, Salve und Treibgut halten ihre Regeln ein', () => {
+  const fleet = [5, 4, 3, 3, 2].map((l, i) => ({ l, v: false, r: i * 2, c: 0 })), g = (x, p, a) => x.act(p, { t: 'game', seq: x.d.seq, a }, 1e12), go = (mode, seed = 4) => { const x = room(seeded(seed)); x.act(0, { t: 'propose', g: 'ships', o: { mode } }, 1e12); x.act(1, { t: 'accept', g: 'ships' }, 1e12); g(x, 0, { t: 'place', f: fleet }); g(x, 1, { t: 'place', f: fleet }); return x; };
+  { const x = go('heat'), s = x.d.game.s.r, p = s.turn; g(x, p, { t: 'shoot', i: 8 }); assert.equal(x.view(p).game.v.heat[8], 4); assert.equal(s.turn, 1 - p); assert.ok(x.view(1 - p).game.v.heat.every((n) => !n)); }
+  { const x = go('salve'), s = x.d.game.s.r, p = s.turn; assert.ok(!g(x, p, { t: 'shoot', i: 1 })); assert.ok(!g(x, p, { t: 'shoot', l: [1, 2, 3] })); assert.ok(!g(x, p, { t: 'shoot', l: [1, 1, 2, 3, 4] })); assert.ok(g(x, p, { t: 'shoot', l: [80, 81, 9, 19, 29] })); assert.equal(s.turn, 1 - p); assert.deepEqual(x.view(p).game.v.salvo[1 - p], 4); assert.ok(!g(x, 1 - p, { t: 'shoot', l: [80, 81, 9, 19, 29] })); }
+  for (let seed = 1; seed < 8; seed++) { const x = go('crates', seed), s = x.d.game.s.r, own = fleet.flatMap((q) => Array.from({ length: q.l }, (_, i) => q.r * 10 + i)); assert.ok(s.boxes.flat().every((b) => !own.includes(b.i))); assert.ok(!JSON.stringify(x.view(0).game.v.crates).includes('mine'), 'Inhalt bleibt geheim');
+    const open = (k) => { const p = s.turn, b = s.boxes[1 - p].find((q) => q.k === k && !q.open); g(x, p, { t: 'shoot', i: b.i }); return p; };
+    let p = open('twice'); assert.equal(s.turn, p); const miss = () => s.shots[1 - s.turn].findIndex((v, i) => !v && !own.includes(i) && !s.boxes[1 - s.turn].some((b) => b.i === i)); g(x, p, { t: 'shoot', i: miss() }); assert.equal(s.turn, p); g(x, p, { t: 'shoot', i: miss() }); assert.equal(s.turn, 1 - p);
+    p = open('mine'); assert.equal(s.turn, 1 - p); g(x, 1 - p, { t: 'shoot', i: miss() }); assert.equal(s.turn, 1 - p, 'andere Person ist nochmal dran'); g(x, 1 - p, { t: 'shoot', i: miss() }); assert.equal(s.turn, p);
+    p = open('scope'); assert.ok(own.includes(x.view(p).game.v.spots[0])); const n = s.shots[p].filter(Boolean).length; p = open('bomb'); assert.ok(s.shots[1 - p].filter(Boolean).length >= n + 5); }
+});
 test('Schachregeln: Anzahl der Züge stimmt mit bekannten Werten', () => {
   const perft = (s, d) => (d ? legal(s).reduce((n, m) => n + perft(apply(s, m), d - 1), 0) : 1);
   assert.equal(perft(START, 3), 8902);
@@ -256,6 +267,19 @@ test('Wortbombe: Wörter werden richtig geprüft, jeder Wortanfang ist lösbar',
   assert.match(problem(s, 'Haus'), /anfangen/); assert.equal(problem(s, 'STR'), 'Zu kurz'); assert.equal(problem(s, 'strxyz'), 'Kenne ich nicht');
   assert.ok(similar('katze', 'katzen') && !similar('hand', 'handtuch')); assert.ok(known('Straße') && !known('qqqq'));
   for (const p of LEVELS.flat()) assert.ok(common(p).filter((w) => known(w)).length >= 1, p);
+});
+test('Wortbombe: Namen und Firmen gelten, Tippfehler werden ausgebessert', async () => {
+  await load(); for (const w of ['Samsung', 'Netflix', 'Katharina', 'Dortmund', 'Minecraft', 'Handyhülle', 'Schmetterling', 'Geschwindigkeitsbegrenzung']) assert.ok(known(w), w);
+  const fix = (pre, w, used = []) => read({ pre, used }, w);
+  for (const [pre, bad, good] of [['SCH', 'schmeterling', 'schmetterling'], ['KR', 'krankenversicehrung', 'krankenversicherung'], ['B', 'badezimmrspiegel', 'badezimmerspiegel'], ['HA', 'hasue', 'hause'], ['SCH', 'schschule', 'schule']]) assert.deepEqual(fix(pre, bad), { w: good, from: bad });
+  assert.deepEqual(fix('HA', 'haus'), { w: 'haus' }); assert.equal(fix('BE', 'beqwrtzuio').bad, 'Kenne ich nicht'); assert.equal(fix('HA', 'haxs').bad, 'Kenne ich nicht');
+  assert.equal(fix('SCH', 'schmeterling', ['SCHMETTERLING']).bad, 'Hatten wir schon!'); assert.match(fix('SCH', 'baum').bad, /anfangen/);
+});
+test('Ist der Ersteller weg, zeigt das Handy des Gasts seine Entscheidung vorab', () => {
+  const g = { seq: 4, phase: 'game', game: { v: {} }, proposal: null }, l = expect(g, [{ a: { t: 'lobby', seq: 4 } }, { a: { t: 'propose', g: 'chess', o: {} } }]);
+  assert.equal(l.phase, 'lobby'); assert.equal(l.game, null); assert.equal(l.proposal.g, 'chess'); assert.equal(g.phase, 'game');
+  assert.equal(expect(g, [{ a: { t: 'lobby', seq: 3 } }]).phase, 'game'); assert.deepEqual(expect({ seq: 4, phase: 'result', again: [false, false] }, [{ a: { t: 'again', seq: 4 } }]).again, [false, true]);
+  assert.equal(expect({ seq: 4, phase: 'lobby', proposal: { g: 'pool', by: 0 } }, [{ a: { t: 'propose', g: 'chess' } }]).proposal.g, 'pool');
 });
 test('Dame: Schlagzwang, Mehrfachschlag, Dame', () => {
   assert.equal(dame.steps(dame.start(), 0).length, 7); assert.equal(dame.steps(dame.start(), 1).length, 7);

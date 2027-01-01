@@ -2,7 +2,7 @@
 // Spielstand (s) und die eigene Nummer (p) und liefert { a: Zug, ms: Bedenkzeit } oder null.
 // m.lv ist die Stärke: 0 leicht, 1 mittel, 2 schwer.
 // Einige Bots schummeln über s, weil sie z. B. Zeichnungen nicht wirklich erkennen können.
-import { cells, randomFleet, SIZE } from './ships/rules.js';
+import { away, cells, randomFleet, SIZE } from './ships/rules.js';
 import { lineAt, landing, openCols } from './connect/rules.js';
 import { sides } from './boxes/rules.js';
 import { worth } from './dice/rules.js';
@@ -183,6 +183,10 @@ export const BOTS = {
     const step = (i, dr, dc) => { const r = Math.floor(i / SIZE) + dr, c = i % SIZE + dc; return r < 0 || r >= SIZE || c < 0 || c >= SIZE || v.myShots[r * SIZE + c] ? -1 : r * SIZE + c; };
     const dirs = hits.length > 1 ? (hits[1] - hits[0] < SIZE ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]]) : [[0, 1], [0, -1], [1, 0], [-1, 0]];
     const near2 = hits.flatMap((i) => dirs.map(([a, b]) => step(i, a, b))).filter((i) => i >= 0), free = v.myShots.map((x, i) => (x ? -1 : i)).filter((i) => i >= 0), grid = free.filter((i) => (Math.floor(i / SIZE) + i) % 2 === 0);
+    if (v.salvo) { const first = [...new Set(near2)].sort(() => R() - 0.5), rest = (m.lv ? grid : free).slice().sort(() => R() - 0.5), l = [...new Set([...first, ...rest, ...free])].slice(0, v.salvo[p]); return { a: { t: 'shoot', l }, ms: ms(1800, 3200) }; }
+    if (v.spots.length && !near2.length) return { a: { t: 'shoot', i: v.spots[0] }, ms: ms(900, 1600) };
+    if (v.mode === 'crates' && !near2.length && R() < 0.3) { const c = v.crates[0].filter((b) => !b.k); if (c.length) return { a: { t: 'shoot', i: any(c).i }, ms: ms(900, 1600) }; }
+    if (v.heat && !near2.length && R() < [0.35, 0.75, 1][m.lv]) { const w = v.heat.map((n, i) => [i, n]).filter((e) => e[1]), fits = free.filter((i) => w.every(([k, n]) => away(i, k) >= n)), best = fits.filter((i) => w.some(([k, n]) => away(i, k) === n)); if (fits.length) return { a: { t: 'shoot', i: any(best.length ? best : fits) }, ms: ms(1100, 2000) }; }
     if (!near2.length && v.arms && R() < 0.35) {
       if (v.arms.luft) { const i = any(free); return { a: { t: 'shoot', i, w: 'luft' }, ms: 1300 }; }
       if (v.arms.torpedo) return { a: { t: 'shoot', i: any(free), w: 'torpedo' }, ms: 1300 };

@@ -86,7 +86,7 @@ export const META = {
   tanks: { calm: true, name: 'Panzer-Duell', tagline: 'Winkel, Wind und dicke Krater', cat: 'action', best: ['Bester Schuss', 'Schaden'],
     rules: ['Ziehe vom Panzer weg, um Winkel und Kraft einzustellen.', 'Der Wind ändert sich nach jedem Schuss.', 'Triff eine Kiste oder fahr hinein: Es gibt eine Extrawaffe.', 'Das Gelände wird zerstört. Ein Erdwall kann dich retten.'] },
   ships: { name: 'Schiffe versenken', tagline: 'Finde die feindliche Flotte', cat: 'brett', best: ['Trefferquote', '%'],
-    rules: ['Großes Feld, 10 × 10. Platziere fünf Schiffe, die sich nicht berühren.', 'Nach einem Treffer darfst du nochmal schießen.', 'Spezialwaffen: Das Radar zählt Schiffsteile in 3 × 3 Feldern und kostet keinen Zug.', 'Der Torpedo läuft von links durch die Reihe bis zum ersten Schiff. Der Luftangriff trifft drei Felder.', 'Jedes versenkte Schiff bringt eine neue Waffe.'] },
+    rules: ['Platziere fünf Schiffe, die sich nicht berühren.', 'Schießt abwechselnd. Wer trifft, darf nochmal, außer bei der Salve.', 'Wer zuerst alle fünf Schiffe versenkt, gewinnt.', 'Oben wählst du den Modus. Was anders ist, steht direkt darunter und beim Spielen unter dem Feld.'] },
   draw: { name: 'Zeichnen & Raten', tagline: 'Kritzeln, rätseln, lachen', cat: 'worte', best: ['Rekord', 'Punkte'],
     rules: ['Ihr zeichnet abwechselnd. Wähle aus drei Wörtern: Knifflige bringen doppelte Punkte. Oder nimm ein eigenes.', 'Wer rät, tippt so viele Ideen ein, wie er will. Je schneller, desto mehr Punkte.', 'Nach und nach tauchen Buchstaben auf. Wer zeichnet, bekommt die Hälfte der Punkte dazu.', 'Buchstaben und Zahlen malen gilt nicht!'] },
   chess: { name: 'Schach', tagline: 'Das Spiel der Könige', cat: 'brett',
