@@ -12,7 +12,7 @@ import { DRAW_WORDS, TIERS } from './draw/words.js';
 import { SKETCHES } from './draw/sketches.js';
 import { QUESTIONS } from './know/questions.js';
 import { GUESSES } from './quiz/shows.js';
-import { truth, ranked } from './quiz/rules.js';
+import { truth, ranked, fast, BAG, TAKE } from './quiz/rules.js';
 import { run as strike, freeSpot, POCKETS, R as BALL, W as PW, H as PH } from './pool/physics.js';
 import { putt } from './golf/rules.js';
 import { COURSES } from './golf/courses.js';
@@ -227,15 +227,27 @@ export const BOTS = {
     return (v.step === 'guess' ? v.myGuess : v.mine) !== null ? null : { a: { t: 'pick', step: v.step, o }, ms: ms(1200, 3000) };
   },
   quiz(v, m, s, p) {
-    const pick = (o, a, b) => (v.mine !== null ? null : { a: { t: 'pick', n: v.i, o, left: 0 }, ms: ms(a, b) }), good = [0.4, 0.6, 0.85][m.lv];
+    const pick = (o, a, b, more) => (v.mine !== null ? null : { a: { t: 'pick', n: v.i, o, left: 0, ...more }, ms: ms(a, b) }), choose = (l) => (v.by === p ? { a: { t: 'choose', n: v.i, c: any(l) }, ms: 2200 } : null), good = [0.4, 0.6, 0.85][m.lv], some = (l, n) => { const c = [...l], o = []; while (o.length < n) o.push(c.splice(int(c.length), 1)[0]); return o; };
     if (v.phase === 'intro') return v.ok[p] ? null : { a: { t: 'next', n: v.i }, ms: 900 };
     if (v.phase === 'show') return next(v, p, { n: v.i });
-    if (v.k === 'cat') return v.by === p ? { a: { t: 'cat', n: v.i, c: any(v.cats) }, ms: 1600 } : null;
+    if (v.k === 'load') return pick(some(BAG[v.mode], TAKE[v.mode]), 1500, 2500);
+    if (v.k === 'topics') return pick(some(v.offer, v.take), 1500, 2500);
+    if (v.k === 'cat') return choose(v.cats);
+    if (v.k === 'next') return choose(v.pick);
+    if (v.k === 'wall') return choose(v.open.map((o, i) => (o ? i : -1)).filter((i) => i >= 0));
     if (v.k === 'bet') return pick(int(3), 1500, 4000);
-    if (v.k === 'blitz' || v.k === 'more') return pick(v.list.slice(0, [7, 10, 13][m.lv]).map((e) => (R() < good + 0.1) === truth(v.k, e)), 20000, 23000);
+    if (v.k === 'fib') return pick(v.idea, 7000, 12000);
+    if (v.k === 'bomb') return v.by === p ? { a: { t: 'pick', n: v.i, m: v.n, o: R() < good ? s.b.q.a : int(v.q.o.length) }, ms: ms(1800, 3800) } : null;
+    if (fast(v.k)) return pick(v.list.slice(0, [7, 10, 13][m.lv]).map((e) => (R() < good + 0.1) === truth(v.k, e)), 20000, 23000);
     if (v.k === 'sort') { const l = ranked(v.q); if (R() > good) { const i = int(3); [l[i], l[i + 1]] = [l[i + 1], l[i]]; } return pick(l, 8000, 15000); }
+    if (v.k === 'all') return pick(s.q.good.map((g, i) => ((R() < good + 0.1) === g ? i : -1)).filter((i) => i >= 0), 9000, 15000);
     if (v.k === 'est') { const [, t, , lo, hi, st] = GUESSES[v.q], x = t + (R() - 0.5) * (hi - lo) * [0.5, 0.3, 0.12][m.lv]; return pick(lo + Math.round((Math.max(lo, Math.min(hi, x)) - lo) / st) * st, 5000, 11000); }
-    return pick(R() < good - v.l * 0.08 ? s.order.indexOf(0) : int(4), v.g === 'riddle' ? 7000 : 4000, v.g === 'riddle' ? 16000 : 9500);
+    const left = v.o.map((_, i) => i).filter((i) => !v.hid?.includes(i) && i !== v.own), o = R() < good - v.l * 0.08 ? s.order.indexOf(0) : any(left);
+    // Zusammen: Robo schlägt etwas vor und schließt sich nach einer Weile an, wenn du bei deiner Antwort bleibst.
+    if (v.mode === 'team') return v.mine === null ? { a: { t: 'pick', n: v.i, o, left: 0 }, ms: ms(4000, 7000) } : v.theirs !== null && v.theirs !== v.mine ? { a: { t: 'pick', n: v.i, o: v.theirs, left: 0 }, ms: ms(3500, 5000) } : null;
+    const j = m.card === v.i ? null : any(Object.keys(v.jokers).filter((k) => v.jokers[k] && (k !== 'fog' || !v.done[1 - p]))); if (m.card !== v.i) { m.card = v.i; m.use = R() < 0.25 ? j : null; }
+    if (m.use && v.jokers[m.use] && v.g !== 'fib' && !v.fin && v.mine === null) { const k = m.use; m.use = null; return { a: { t: 'joker', n: v.i, k }, ms: 1800 }; }
+    return pick(o, v.g === 'riddle' ? 7000 : Math.min(4000, v.ms * 0.3), v.g === 'riddle' ? 16000 : Math.min(9500, v.ms * 0.8), { w: R() < 0.6 });
   },
   reaction(v, m, s, p) {
     if (v.phase !== 'play') return v.ok[p] ? null : { a: { t: 'ok', n: v.i }, ms: ms(700, 1200) };

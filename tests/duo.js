@@ -19,7 +19,7 @@ const OPT = { chess: { time: 3 }, draw: { rounds: 2, time: 50 }, darts: { from: 
 const same = (v) => JSON.stringify(v, (k, x) => (k === 'left' && typeof x === 'number' ? 0 : x)); // laufende Uhr ausgenommen
 await web(PORT); await load();
 const phones = [await chromium.launch(), await chromium.launch()];
-const games = Object.keys(GAMES).filter((g) => !process.argv[2] || process.argv[2].split(',').includes(g)), out = [];
+const games = [...Object.keys(GAMES), 'quiz:wall', 'quiz:ko', 'quiz:team'].filter((g) => !process.argv[2] || process.argv[2].split(',').includes(g.split(':')[0])), out = []; // Name:Spielart
 
 async function lane(k) {
   const p0 = PORT + 100 + k * 10, errors = []; await broker(p0); await slow(p0 + 1, p0);
@@ -28,10 +28,10 @@ async function lane(k) {
   await A.goto(url); await A.getByText('Zu zweit spielen').tap(); await A.getByLabel('Dein Name').fill('Tom'); await A.getByText('Raum erstellen').tap();
   const code = await A.locator('.code').textContent(); await B.goto(`${url}#${code}`); await B.getByLabel('Dein Name').fill('Lea'); await B.getByRole('button', { name: 'Beitreten' }).tap(); await Promise.all([A, B].map((p) => p.waitForSelector('.lobby')));
   const host = () => A.evaluate(() => { const r = window.__session.room; return { d: r.d, a: r.view(0), b: r.view(1) }; }), guest = () => B.evaluate(() => ({ rev: window.__session.rev, view: window.__session.view }));
-  for (let id; (id = games.shift());) {
-    const t0 = Date.now(); let checks = 0, moves = 0, h; errors.length = 0;
+  for (let key; (key = games.shift());) {
+    const [id, mode] = key.split(':'), t0 = Date.now(); let checks = 0, moves = 0, h; errors.length = 0;
     try {
-      const o = cleanOptions(GAMES[id].options, { wins: 1, ...OPT[id] }); await A.evaluate((a) => window.__session.act(a), { t: 'propose', g: id, o }); await B.getByText('Los geht’s').tap(); await Promise.all([A, B].map((p) => p.waitForSelector('.game')));
+      const o = cleanOptions(GAMES[id].options, { wins: 1, ...OPT[id], ...(mode && { mode }) }); await A.evaluate((a) => window.__session.act(a), { t: 'propose', g: id, o }); await B.getByText('Los geht’s').tap(); await Promise.all([A, B].map((p) => p.waitForSelector('.game')));
       const mem = [{ lv: 1 }, { lv: 1 }], due = [null, null]; let old = '';
       for (;;) {
         const g = await guest(); h = await host();
@@ -40,9 +40,9 @@ async function lane(k) {
         assert.ok(Date.now() - t0 < 230000, 'Partie dauert zu lange');
         for (const p of [0, 1]) {
           const v = p ? g.view?.game?.v : h.a.game.v; if (!v || (p && g.view.seq !== h.d.seq)) continue; // Der Gast entscheidet nur nach dem, was bei ihm ankam
-          const key = JSON.stringify([h.d.seq, v]); if (due[p]?.key === key) { if (Date.now() < due[p].at || due[p].sent) { if (due[p].sent && Date.now() - due[p].sent > 6000) due[p] = null; continue; } due[p].sent = Date.now(); moves++; await (p ? B : A).evaluate((a) => window.__session.act(a), { t: 'game', seq: h.d.seq, a: due[p].a }); continue; }
+          const at = JSON.stringify([h.d.seq, v]); if (due[p]?.key === at) { if (Date.now() < due[p].at || due[p].sent) { if (due[p].sent && Date.now() - due[p].sent > 6000) due[p] = null; continue; } due[p].sent = Date.now(); moves++; await (p ? B : A).evaluate((a) => window.__session.act(a), { t: 'game', seq: h.d.seq, a: due[p].a }); continue; }
           const m = id === 'bomb' && v.n > 10 + 3 * p ? null : id === 'slf' && v.phase === 'write' ? (p === v.i % 2 ? { a: { t: 'stop', n: v.i, w: v.cats.map((c, k) => v.letter + 'abcdefg'[k]) }, ms: 5000 } : null) : botMove(id, v, mem[p], h.d.game.s, p); // Bei der Wortbombe fällt irgendwann keinem mehr etwas ein, bei Stadt, Land, Fluss ruft abwechselnd einer Stopp
-          due[p] = { key, a: m?.a, at: m ? Date.now() + Math.min(m.ms * 0.2, 1500) : Infinity };
+          due[p] = { key: at, a: m?.a, at: m ? Date.now() + Math.min(m.ms * 0.2, 1500) : Infinity };
         }
         await wait(60);
       }
@@ -50,8 +50,8 @@ async function lane(k) {
       await A.getByRole('heading', { name: text(0), exact: true }).waitFor(); await B.getByRole('heading', { name: text(1), exact: true }).waitFor(); await wait(700);
       const g = await guest(); assert.deepEqual(g.view.score, h.d.score); assert.equal(JSON.stringify(g.view.result), JSON.stringify(h.d.result)); assert.deepEqual(errors, []); assert.ok(checks > 3);
       await B.getByRole('button', { name: 'Zur Lobby' }).tap(); await Promise.all([A, B].map((p) => p.waitForSelector('.lobby')));
-      out.push(true); console.log(`ok   ${id.padEnd(9)} ${String(moves).padStart(3)} Züge, ${String(checks).padStart(4)} Vergleiche, ${((Date.now() - t0) / 1000).toFixed(0)} s, ${h.d.result.co ? 'zusammen: ' + h.d.result.title : w < 0 ? 'unentschieden' : names[w] + ' gewinnt'} (${kinds[0]} erstellt)`);
-    } catch (e) { out.push(false); console.log(`FAIL ${id}: ${e.message.split('\n').slice(0, 5).join(' | ')} ${errors[0] || ''} ${JSON.stringify(h?.d.game?.s || '').slice(0, 300)}`); await A.evaluate(() => { const s = window.__session; s.act({ t: 'lobby', seq: s.room.d.seq }); }).catch(() => {}); await B.waitForSelector('.lobby').catch(() => {}); }
+      out.push(true); console.log(`ok   ${key.padEnd(9)} ${String(moves).padStart(3)} Züge, ${String(checks).padStart(4)} Vergleiche, ${((Date.now() - t0) / 1000).toFixed(0)} s, ${h.d.result.co ? 'zusammen: ' + h.d.result.title : w < 0 ? 'unentschieden' : names[w] + ' gewinnt'} (${kinds[0]} erstellt)`);
+    } catch (e) { out.push(false); console.log(`FAIL ${key}: ${e.message.split('\n').slice(0, 5).join(' | ')} ${errors[0] || ''} ${JSON.stringify(h?.d.game?.s || '').slice(0, 300)}`); await A.evaluate(() => { const s = window.__session; s.act({ t: 'lobby', seq: s.room.d.seq }); }).catch(() => {}); await B.waitForSelector('.lobby').catch(() => {}); }
   }
 }
 await Promise.all(Array.from({ length: Math.min(LANES, games.length) }, (_, k) => lane(k)));

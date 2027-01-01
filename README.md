@@ -50,7 +50,7 @@ Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`)
 
 ## Eigene Fragen und Wörter
 
-Einfach Zeilen ergänzen in `js/games/know/questions.js`, `quiz/questions.js`, `quiz/more.js`, `quiz/shows.js`, `draw/words.js`, `word/words.js`, `talk/cards.js`, `swipe/ideas.js`, `wave/scales.js`, `code/words.js` oder `canvas/themes.js`. Das Repository ist öffentlich lesbar, also nichts Privates eintragen. Danach `VERSION` in `js/config.js` erhöhen. Das ältere Handy lädt dann von selbst neu, wenn ihr euch trefft.
+Einfach Zeilen ergänzen in `js/games/know/questions.js`, `quiz/questions.js`, `quiz/more.js`, `quiz/extra.js`, `quiz/fun.js`, `quiz/shows.js`, `draw/words.js`, `word/words.js`, `talk/cards.js`, `swipe/ideas.js`, `wave/scales.js`, `code/words.js` oder `canvas/themes.js`. Das Repository ist öffentlich lesbar, also nichts Privates eintragen. Danach `VERSION` in `js/config.js` erhöhen. Das ältere Handy lädt dann von selbst neu, wenn ihr euch trefft.
 
 ## Neues Spiel ergänzen
 

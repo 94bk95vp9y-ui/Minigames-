@@ -1,5 +1,6 @@
 // Je Kategorie: [Stufe 0 leicht, 1 mittel, 2 schwer, Frage, [richtige Antwort, falsch, falsch, falsch]]. Die Reihenfolge wird gemischt.
 import { MORE } from './more.js';
+import { EXTRA } from './extra.js';
 const Q = {
   'Erdkunde': [
     [1, 'Wie heißt die Hauptstadt von Australien?', ['Canberra', 'Sydney', 'Melbourne', 'Perth']],
@@ -299,6 +300,6 @@ const Q = {
     [2, 'Welche Schriftart brachte Microsoft 1994 heraus und wird oft belächelt?', ['Comic Sans', 'Helvetica', 'Garamond', 'Futura']],
   ],
 };
-export const CATEGORIES = Object.keys(MORE);
-export const QUIZ = CATEGORIES.flatMap((c, k) => [...(Q[c] || []), ...MORE[c]].map(([lv, q, o]) => ({ c: k, lv, q, o })));
+export const CATEGORIES = [...new Set([...Object.keys(MORE), ...Object.keys(EXTRA)])];
+export const QUIZ = CATEGORIES.flatMap((c, k) => [...(Q[c] || []), ...(MORE[c] || []), ...(EXTRA[c] || [])].map(([lv, q, o, note]) => ({ c: k, lv, q, o, note })));
 export const pool = (lv, c = -1) => QUIZ.map((_, i) => i).filter((i) => QUIZ[i].lv === lv && (c < 0 || QUIZ[i].c === c));

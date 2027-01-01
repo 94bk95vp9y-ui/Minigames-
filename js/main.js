@@ -536,6 +536,7 @@ function head() {
     fill(c.sets, !need ? '' : need <= 5 ? Array.from({ length: need }, (_, i) => h('i', { class: i < set.w[c.p] ? 'on' : '' })) : `${set.w[c.p]}`);
     c.el.classList.toggle('on', t === c.p); c.el.classList.toggle('long', v.points?.[c.p] > 99);
   });
+  const box = document.querySelector('.game'); if (view.phase === 'result' && box?.dataset.verdict) box.dataset.verdict = (view.result.co ? view.result.good : view.result.winner !== 1 - me) ? 'good' : 'bad'; // Farbe der großen Zeile: jetzt zählt das Ergebnis, nicht die letzte Frage
   say1(view.phase === 'result' ? (view.result.co ? view.result.title : view.result.winner < 0 ? 'Unentschieden' : view.result.winner === me ? 'Gewonnen!' : `${other()} gewinnt`)
     : set?.show ? (set.show.winner === me ? 'Satz für dich!' : set.show.winner < 0 ? 'Kein Punkt' : `Satz für ${other()}`) : game.text ?? (isTurn ? (t === me ? 'Du bist dran' : `${other()} ist dran`) : ''));
   if (isTurn && t === me && game.fresh && game.was !== t) { play('turn'); buzz(20); }
