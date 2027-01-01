@@ -107,7 +107,7 @@ export class HostSession extends Session {
       saved.players[0] = { id: me.id, name: me.name };
     }
     this.room = saved ? new Room(saved) : Room.create(code, { id: me.id, name: me.name });
-    this.room.d.v = VERSION;
+    this.room.d.v = VERSION; this.room.d.memory = store.seen(VERSION);
     this.lastTick = Date.now(); this.sentAt = 0;
   }
 
@@ -127,7 +127,7 @@ export class HostSession extends Session {
     if (this.room.tick(now, dt, !['online', 'shaky'].includes(peer))) this.#changed();
   }
 
-  #save() { this.room.d.savedAt = Date.now(); store.set('room:' + this.code, this.room.d); }
+  #save() { this.room.d.savedAt = Date.now(); store.set('room:' + this.code, this.room.d); store.set('seen', { v: VERSION, m: this.room.d.memory }); }
 
   #changed() {
     this.room.d.rev++;

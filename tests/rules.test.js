@@ -11,7 +11,9 @@ import { marks, listFor } from '../js/games/word/rules.js';
 import { worth } from '../js/games/dice/rules.js';
 import { randomFleet, badShips } from '../js/games/ships/rules.js';
 import { DRAW_WORDS } from '../js/games/draw/words.js';
-import { QUIZ, CATEGORIES, FACTS, GUESSES, pool } from '../js/games/quiz/questions.js';
+import { QUIZ, CATEGORIES, pool } from '../js/games/quiz/questions.js';
+import { ranked } from '../js/games/quiz/rules.js';
+import { FACTS, GUESSES, TABLES, LANDS, GROUPS, RIDDLES, flag } from '../js/games/quiz/shows.js';
 import { QUESTIONS } from '../js/games/know/questions.js';
 import { isWord } from '../js/games/dict.js';
 import { common, load, known } from '../js/games/bomb/words.js';
@@ -42,7 +44,7 @@ const BOTS = {
   cards: (v, r) => { const x = r(); return x < 0.1 ? { t: 'call' } : x < 0.15 ? { t: 'catch' } : x < 0.25 ? { t: 'draw' } : x < 0.35 ? { t: 'pass' } : { t: 'play', id: v.hand[pick(r, v.hand.length)]?.id, c: pick(r, 4) }; },
   word: (v, r) => { const L = listFor(v.len); return v.phase === 'show' ? { t: 'next' } : { t: 'guess', w: L[pick(r, L.length)] }; },
   know: (v, r) => v.step === 'show' ? { t: 'next' } : { t: 'pick', step: v.step, o: pick(r, 11) },
-  quiz: (v, r) => (v.phase === 'intro' ? { t: 'next', n: v.i } : v.phase === 'show' ? { t: 'next', n: v.i } : v.k === 'cat' ? { t: 'cat', n: v.i, c: v.cats[pick(r, 4)] } : r() < 0.1 ? { t: 'joker', n: v.i, k: r() < 0.5 ? 'half' : 'dbl' } : { t: 'pick', n: v.i, left: r() * 15000, o: v.k === 'blitz' ? v.list.map(() => r() < 0.5) : v.k === 'est' ? 0 + GUESSES[v.q][3] + pick(r, 10) : pick(r, v.k === 'bet' ? 3 : 4) }),
+  quiz: (v, r) => (v.phase === 'intro' ? { t: 'next', n: v.i } : v.phase === 'show' ? { t: 'next', n: v.i } : v.k === 'cat' ? { t: 'cat', n: v.i, c: v.cats[pick(r, 4)] } : r() < 0.1 ? { t: 'joker', n: v.i, k: r() < 0.5 ? 'half' : 'dbl' } : { t: 'pick', n: v.i, left: r() * 15000, o: v.k === 'blitz' || v.k === 'more' ? v.list.map(() => r() < 0.5) : v.k === 'sort' ? v.q.rows : v.k === 'est' ? 0 + GUESSES[v.q][3] + pick(r, 10) : pick(r, v.k === 'bet' ? 3 : 4) }),
   reaction: (v, r) => v.phase === 'play' ? { t: 'done', n: v.i, v: r() * 2000 } : { t: 'ok', n: v.i },
   draw: (v, r) => v.phase === 'pick' ? (r() < 0.2 ? { t: 'pick', own: 'Eigenes Wort' } : { t: 'pick', o: pick(r, 3) }) : v.phase === 'show' ? { t: 'next' } : { t: 'guess', w: DRAW_WORDS[pick(r, DRAW_WORDS.length)] },
   slf: (v, r) => v.phase === 'judge' ? (r() < 0.2 ? { t: 'veto', n: v.i, i: pick(r, v.cats.length), on: r() < 0.5 } : { t: 'next', n: v.i }) : { t: r() < 0.5 ? 'stop' : 'words', n: v.i, w: v.cats.map((c) => v.letter + c), end: r() < 0.3 },
@@ -192,6 +194,33 @@ test('Inhalte sind vollständig', () => {
   for (const q of QUESTIONS) { assert.ok(q.q); if (q.s === 'w') assert.equal(new Set(q.o).size, 4, q.q); }
   assert.ok(WORDS6.length > 100 && WORDS6.every((w) => /^[A-Z]{6}$/.test(w)));
   for (let i = 0; i < 50; i++) assert.ok(!badShips(randomFleet(seeded(i))).some(Boolean));
+});
+test('Quiz: Stoff für die Sonderrunden ist gültig', () => {
+  const one = (l, w) => assert.equal(new Set(l).size, l.length, w);
+  for (const t of TABLES) { one(t.rows.map((r) => r[0]), t.sort); one(t.rows.map((r) => r[1]), t.sort); assert.ok(t.rows.length >= 5 && t.ask && t.sort.endsWith('?') && t.show(3)); }
+  for (const k of [0, 1, 2]) one(LANDS.map((l) => l[k]), 'Länder'); assert.ok(LANDS.every((l) => /^[A-Z]{2}$/.test(l[1]) && flag(l[1]).length === 4));
+  for (const [, ins, outs] of GROUPS) { one([...ins, ...outs], ins[0]); assert.ok(ins.length > 3 && outs.length > 2); }
+  for (const [a, hints, w] of RIDDLES) { one([a, ...w], a); assert.equal(hints.length, 4); assert.equal(w.length, 3); for (const h of hints) assert.ok(!h.toLowerCase().includes(a.toLowerCase()), `${a} verrät sich: ${h}`); }
+});
+test('Quiz: Auch nach vielen Partien kommt kaum etwas doppelt', () => {
+  const r = seeded(77), x = room(r), seen = {}, shows = new Set(); let now = 1e12;
+  for (let g = 0; g < 20; g++) {
+    x.act(0, { t: 'propose', g: 'quiz' }, now); x.act(1, { t: 'accept', g: 'quiz' }, now); let at = -1; shows.add(x.d.game.s.plan.map((c) => c.t).join());
+    while (x.d.phase === 'game') {
+      const s = x.d.game.s, c = s.plan[s.i];
+      if (s.phase === 'play' && at !== s.i) { at = s.i; const l = c.k === 'mc' && !c.g ? [s.q.q] : c.k === 'est' ? ['est' + s.q] : c.k === 'blitz' ? s.list.map((f) => 'f' + f) : c.g === 'riddle' ? [s.q.hints[0]] : []; if (!c.fin) for (const k of l) seen[k] = (seen[k] || 0) + 1; }
+      const p = pick(r, 2); x.act(p, { t: 'game', seq: x.d.seq, a: move('quiz', x.view(p, now).game.v, r) }, now); now += 400; x.tick(now, 400, false);
+    }
+    x.act(0, { t: 'lobby', seq: x.d.seq }, now);
+  }
+  const twice = Object.values(seen).filter((n) => n > 1).length; assert.ok(Object.keys(seen).length > 250 && twice === 0, `${twice} doppelt von ${Object.keys(seen).length}`); assert.ok(shows.size > 15, `nur ${shows.size} verschiedene Abläufe`);
+});
+test('Quiz: Ansage überspringen, Rätsel und Sortieren zählen richtig', () => {
+  const x = room(seeded(3)); let now = 1e12; x.act(0, { t: 'propose', g: 'quiz', o: { size: 'long' } }, now); x.act(1, { t: 'accept', g: 'quiz' }, now); const s = x.d.game.s, g = (p, a) => x.act(p, { t: 'game', seq: x.d.seq, a: { n: s.i, ...a } }, now);
+  assert.ok(g(0, { t: 'next' })); assert.equal(s.phase, 'intro'); assert.ok(!g(0, { t: 'next' })); assert.ok(g(1, { t: 'next' })); assert.equal(s.phase, 'play');
+  const jump = (c) => { s.plan[s.i + 1] = { ...c, r: s.rd }; s.phase = 'show'; s.ok = [false, false]; g(0, { t: 'next' }); g(1, { t: 'next' }); assert.equal(s.phase, 'play'); };
+  jump({ k: 'mc', l: 2, g: 'riddle' }); const good = s.order.indexOf(0); g(0, { t: 'pick', o: good, left: 20000 }); now += 16500; g(1, { t: 'pick', o: good, left: 0 }); assert.deepEqual(s.gain, [300, 120]);
+  jump({ k: 'sort' }); const want = ranked(s.q); assert.ok(!g(0, { t: 'pick', o: [1, 1, 1, 1] })); g(0, { t: 'pick', o: want }); g(1, { t: 'pick', o: [want[1], want[0], want[2], want[3]] }); assert.deepEqual(s.gain, [300, 100]);
 });
 test('Schachregeln: Anzahl der Züge stimmt mit bekannten Werten', () => {
   const perft = (s, d) => (d ? legal(s).reduce((n, m) => n + perft(apply(s, m), d - 1), 0) : 1);

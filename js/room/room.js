@@ -32,10 +32,11 @@ export class Room {
       shuffle: (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; },
       starter: d.starter, opt: d.game?.o || {},
       // Zieht n Nummern aus 0..total-1, die in diesem Raum möglichst lange nicht dran waren.
-      fresh(key, total, n) {
-        let used = d.memory[key] || [];
-        if (total - used.length < n) { const keep = Math.max(0, Math.min(total - n, Math.floor(total / 3))); used = keep ? used.slice(-keep) : []; }
-        const free = this.shuffle([...Array(total).keys()].filter((i) => !used.includes(i))).slice(0, n);
+      // Mit from wird nur aus dieser Auswahl gezogen, gemerkt wird aber alles unter demselben Schlüssel.
+      fresh(key, total, n, from = [...Array(total).keys()]) {
+        let used = d.memory[key] || []; const mine = used.filter((i) => from.includes(i));
+        if (from.length - mine.length < n) { const keep = Math.max(0, Math.min(from.length - n, Math.floor(from.length / 3))), drop = new Set(mine.slice(0, mine.length - keep)); used = used.filter((i) => !drop.has(i)); }
+        const free = this.shuffle(from.filter((i) => !used.includes(i))).slice(0, n);
         d.memory[key] = [...used, ...free];
         return free;
       },

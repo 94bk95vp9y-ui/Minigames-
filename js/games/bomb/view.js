@@ -1,15 +1,16 @@
 import { h, fill, pc } from '../../ui/kit.js';
 import { problem, LONG } from './rules.js';
 import { load } from './words.js';
-const NET = 700, KEYS = ['QWERTZUIOPÜ', 'ASDFGHJKLÖÄ', '>YXCVBNM<'];
+const NET = 700, KEYS = ['QWERTZUIOPÜ', 'ASDFGHJKLÖÄ', 'YXCVBNM<'];
 const BOMB = `<svg viewBox="0 0 200 200" fill="none" aria-hidden="true"><path class="wick" d="M128 48C140 18 168 20 172 42S190 60 194 34" stroke="#fff3dc" stroke-width="9" pathLength="100"/><path d="M104 30l38 20-12 24-38-20z" fill="#17130e"/><circle cx="96" cy="118" r="76" fill="#17130e"/><path d="M41 96c7-22 20-34 38-40" stroke="#fff3dc" stroke-width="9"/><g class="spark"><path d="M0-26 6-9 22-14 12 0 22 14 6 9 0 26-6 9-22 14-12 0-22-14-6-9z" fill="#ffc81e"/><circle r="6" fill="#fff3dc"/></g></svg>`;
 export default function mount(root, api) {
   const me = api.me, o = 1 - me; let v = null, cur = '', sent = -1, seenWord = 0, boomAt = 0, dead = false, ready = false, live = '', beat = 0, told = '', keyEls = {};
   const lives = [me, o].map((p) => ({ p, el: h('div.lives', { class: pc(p) }) })), bomb = h('div.bomb', { svg: BOMB }), pre = h('b.bpre'), field = h('div.btype'), msg = h('p.hint.bmsg'), hist = h('div.bhist'), chain = h('span.bchain');
-  const skip = h('button.btn.bskip', { onclick: () => { if (mine() && v.skips[me]) { sent = v.n; api.play('turn'); api.act({ t: 'skip', n: v.n }); } } }), board = h('div.barena', bomb, chain);
+  const skip = h('button.bskip', { onclick: () => { if (mine() && v.skips[me]) { sent = v.n; api.play('turn'); api.act({ t: 'skip', n: v.n }); } } }), board = h('div.barena', bomb, chain);
   bomb.append(pre); const wick = bomb.querySelector('.wick'), spark = bomb.querySelector('.spark');
-  const kb = h('div.keys.bkeys', KEYS.map((row) => h('div', [...row].map((k) => keyEls[k] = h('button', { class: k === '>' ? 'wide enter' : k === '<' ? 'wide' : '', 'aria-label': { '>': 'Wort abschicken', '<': 'Löschen' }[k], onpointerdown: (e) => { e.preventDefault(); press(k); } }, k === '>' ? 'OK' : k === '<' ? '⌫' : k)))));
-  root.classList.add('bombstage'); root.append(h('div.livesrow', lives.map((l) => l.el)), board, field, msg, hist, skip, kb);
+  const key = (k, text, cls, name) => h('button', { class: cls, 'aria-label': name, onpointerdown: (e) => { e.preventDefault(); press(k); } }, text);
+  const kb = h('div.keys.bkeys', KEYS.map((row) => h('div', [...row].map((k) => keyEls[k] = key(k, k === '<' ? '⌫' : k, k === '<' ? 'wide' : '', k === '<' ? 'Löschen' : undefined)))), h('div.last4', skip, keyEls['>'] = key('>', 'OK', 'enter', 'Wort abschicken'))); // unten rechts sitzt OK wie die Eingabetaste am Handy
+  root.classList.add('bombstage'); root.append(h('div.livesrow', lives.map((l) => l.el)), board, field, msg, hist, kb);
   const mine = () => v?.phase === 'play' && v.turn === me && sent !== v.n && !dead, left = () => Math.max(0, api.left() - NET);
   function show() {
     const my = v.phase === 'play' && v.turn === me, word = my ? v.pre + cur : v.pre + live;
@@ -51,7 +52,7 @@ export default function mount(root, api) {
       if (prev && prev.pre !== n.pre) api.bump(pre, 1.6);
       fill(chain, n.rally > 2 ? `Kette ${n.rally}` : ''); if (prev && n.rally > 2 && n.rally !== prev.rally) api.bump(chain, 1.4);
       const list = n.used.slice(-3).map((w) => h('span', w)); fill(hist, n.phase === 'boom' ? [h('small', 'Möglich war zum Beispiel'), n.tips.map((w) => h('span.tip', w))] : list);
-      kb.classList.toggle('rest', !(used && n.turn === me)); skip.disabled = !(used && n.turn === me && n.skips[me]); skip.textContent = n.skips[me] ? 'Joker: andere Buchstaben' : 'Joker verbraucht';
+      kb.classList.toggle('rest', !(used && n.turn === me)); skip.disabled = !(used && n.turn === me && n.skips[me]); skip.textContent = n.skips[me] ? 'Joker: neue Buchstaben' : 'Joker verbraucht';
       if (word) { // Je länger das Wort, desto größer der Moment. Die Kette macht den Ton höher.
         const my = word.p === me, l = word.w.length, close = my && prev && api.lastLeft > 0 && api.lastLeft < 1600;
         api.hit(my ? field : bomb, { p: word.p, mine: my, k: Math.min(14, n.rally - 1), lv: word.cut ? 3 : close || l > 7 ? 2 : 1, text: my ? (word.cut ? 'Riesenwort!' : close ? 'Gerade noch!' : l > 7 ? 'Stark!' : '') : '' });

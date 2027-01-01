@@ -2,11 +2,11 @@ import { h, fill, nextButton, pc } from '../../ui/kit.js';
 import { I } from '../../ui/icons.js';
 import { isWord } from '../dict.js';
 import { listFor } from './rules.js';
-const KEYS = ['QWERTZUIOP', 'ASDFGHJKL', '>YXCVBNM<'];
+const KEYS = ['QWERTZUIOP', 'ASDFGHJKL', 'YXCVBNM<'];
 export default function mount(root, api) {
   const me = api.me, o = 1 - me;
   let v = null, cur = '', keyEls = {}, waiting = 0;
-  const grid = h('div.wgrid'), mini = h('div.wmini'), foot = h('div.foot'), kb = h('div.keys', KEYS.map((row) => h('div', [...row].map((k) => keyEls[k] = h('button', { class: k === '>' ? 'wide enter' : k === '<' ? 'wide' : '', 'aria-label': { '>': 'Wort prüfen', '<': 'Löschen' }[k], onclick: () => press(k), svg: k === '<' ? I.del : null }, k === '>' ? 'OK' : k === '<' ? '' : k)))));
+  const grid = h('div.wgrid'), mini = h('div.wmini'), foot = h('div.foot'), kb = h('div.keys', KEYS.map((row) => h('div', [...row].map((k) => keyEls[k] = h('button', { class: k === '<' ? 'wide' : '', 'aria-label': k === '<' ? 'Löschen' : undefined, onclick: () => press(k), svg: k === '<' ? I.del : null }, k === '<' ? '' : k)))), h('div.last4', keyEls['>'] = h('button.enter', { 'aria-label': 'Wort prüfen', onclick: () => press('>') }, 'OK'))); // unten wie die Eingabetaste am Handy
   root.append(h('div.wtop', grid, mini), kb, foot);
   const can = () => v?.phase === 'play' && !v.solved[me] && v.mine.length < 6 && waiting <= v.mine.length;
   function press(k) {

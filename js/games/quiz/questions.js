@@ -1,4 +1,5 @@
 // Je Kategorie: [Stufe 0 leicht, 1 mittel, 2 schwer, Frage, [richtige Antwort, falsch, falsch, falsch]]. Die Reihenfolge wird gemischt.
+import { MORE } from './more.js';
 const Q = {
   'Erdkunde': [
     [1, 'Wie heißt die Hauptstadt von Australien?', ['Canberra', 'Sydney', 'Melbourne', 'Perth']],
@@ -298,36 +299,6 @@ const Q = {
     [2, 'Welche Schriftart brachte Microsoft 1994 heraus und wird oft belächelt?', ['Comic Sans', 'Helvetica', 'Garamond', 'Futura']],
   ],
 };
-export const CATEGORIES = Object.keys(Q);
-export const QUIZ = CATEGORIES.flatMap((c, k) => Q[c].map(([lv, q, o]) => ({ c: k, lv, q, o })));
+export const CATEGORIES = Object.keys(MORE);
+export const QUIZ = CATEGORIES.flatMap((c, k) => [...(Q[c] || []), ...MORE[c]].map(([lv, q, o]) => ({ c: k, lv, q, o })));
 export const pool = (lv, c = -1) => QUIZ.map((_, i) => i).filter((i) => QUIZ[i].lv === lv && (c < 0 || QUIZ[i].c === c));
-
-// Blitzrunde: [Aussage, stimmt sie?]
-export const FACTS = [
-  ['Spinnen sind Insekten.', false], ['Ein Oktopus hat drei Herzen.', true], ['Die Sonne ist ein Stern.', true], ['Sydney ist die Hauptstadt von Australien.', false], ['Bananen wachsen an Bäumen mit Holzstamm.', false], ['Honig kann sehr lange haltbar sein.', true],
-  ['Der Mond leuchtet aus eigener Kraft.', false], ['Tomaten sind botanisch Beeren.', true], ['Island liegt am Äquator.', false], ['Fledermäuse sind Säugetiere.', true], ['Ein Marathon ist länger als 42 Kilometer.', true], ['Blut in den Adern ist blau.', false],
-  ['Pinguine leben am Nordpol.', false], ['Schall ist schneller als Licht.', false], ['Koalas sind Bären.', false], ['Delfine sind Fische.', false], ['Venedig liegt in Italien.', true], ['Ein Jahrhundert hat 100 Jahre.', true],
-  ['Die Titanic sank im Pazifik.', false], ['Diamanten bestehen aus Kohlenstoff.', true], ['Wale atmen durch Kiemen.', false], ['Erdnüsse sind Hülsenfrüchte.', true], ['Der Nil fließt durch Ägypten.', true], ['Albert Einstein wurde in Ulm geboren.', true],
-  ['Beethoven komponierte die Zauberflöte.', false], ['Ein Quadrat ist auch ein Rechteck.', true], ['Die Zahl 1 ist eine Primzahl.', false], ['Ein Ei wird beim Kochen weicher.', false], ['Schnecken können Zwitter sein.', true], ['Mars wird auch der Rote Planet genannt.', true],
-  ['Brasilien grenzt an den Pazifik.', false], ['In Brasilien spricht man Portugiesisch.', true], ['Ein Schachspiel beginnt mit 32 Figuren.', true], ['Schwarz zieht beim Schach zuerst.', false], ['Lakritz wird aus Süßholz gewonnen.', true], ['Die Erde ist der dritte Planet von der Sonne aus.', true],
-  ['Haie haben ein Skelett aus Knorpel.', true], ['Ein Dutzend sind zehn Stück.', false], ['Luxemburg hat eine Meeresküste.', false], ['Kamele speichern Wasser in ihren Höckern.', false], ['Der Eiffelturm steht in Lyon.', false], ['Giraffen haben sieben Halswirbel wie Menschen.', true],
-  ['Die Schweiz ist Mitglied der EU.', false], ['Norwegen ist Mitglied der EU.', false], ['Ein Tennisplatz ist für Einzel und Doppel gleich breit.', false], ['Das Herz ist ein Muskel.', true], ['Ein Kilo Federn wiegt weniger als ein Kilo Eisen.', false], ['Alaska gehört zu den USA.', true],
-  ['Kaffeebohnen sind die Samen einer Frucht.', true], ['Strauße können fliegen.', false], ['Rom ist älter als Berlin.', true], ['Wasser dehnt sich beim Gefrieren aus.', true], ['Glas wird vor allem aus Sand hergestellt.', true], ['Die Donau fließt durch Wien.', true],
-  ['Ein Byte hat 10 Bits.', false], ['Ameisen haben sechs Beine.', true], ['Österreich grenzt an Deutschland.', true], ['Der Februar kann 30 Tage haben.', false], ['Violett ist eine Grundfarbe.', false], ['Der Blauwal ist größer als jeder Elefant.', true],
-];
-
-// Schätzrunde: [Frage, Antwort, Einheit, von, bis, Schrittweite]
-export const GUESSES = [
-  ['Wie hoch ist der Eiffelturm?', 330, 'm', 100, 600, 5], ['Wie hoch ist der Kölner Dom?', 157, 'm', 50, 300, 1], ['Wie hoch ist der Berliner Fernsehturm?', 368, 'm', 100, 600, 2], ['Wie hoch ist der Burj Khalifa?', 828, 'm', 300, 1200, 4],
-  ['Wie hoch ist der Mount Everest ungefähr?', 8850, 'm', 6000, 11000, 25], ['Wie hoch ist die Zugspitze ungefähr?', 2960, 'm', 1500, 4500, 20], ['Wie lang ist der Rhein ungefähr?', 1230, 'km', 400, 3000, 10], ['Wie lang war die Titanic?', 269, 'm', 100, 500, 1],
-  ['Wie hoch ist die Freiheitsstatue mit Sockel?', 93, 'm', 30, 200, 1], ['Wie hoch ist das Brandenburger Tor?', 26, 'm', 10, 80, 1], ['Wie weit ist der Mond ungefähr entfernt?', 385000, 'km', 100000, 900000, 5000], ['Wie weit sind Berlin und München Luftlinie ungefähr voneinander entfernt?', 505, 'km', 200, 900, 5],
-  ['Wie weit sind Berlin und Paris Luftlinie ungefähr voneinander entfernt?', 880, 'km', 400, 1600, 10], ['Wie hoch hängt ein Basketballkorb?', 305, 'cm', 200, 450, 1], ['Wie breit ist ein Fußballtor innen?', 732, 'cm', 400, 1000, 4], ['Bei wie viel Grad schmilzt Gold?', 1064, '°C', 300, 2500, 4],
-  ['Bei wie viel Grad siedet reiner Alkohol?', 78, '°C', 30, 120, 1], ['Wie schnell ist der Schall in Luft bei 20 Grad?', 343, 'm/s', 100, 800, 1], ['Wie viele Minuten braucht die ISS ungefähr für eine Erdumrundung?', 92, 'min', 30, 300, 1], ['Wie viele Monate ist ein Elefant ungefähr trächtig?', 22, 'Monate', 4, 40, 1],
-  ['In welchem Jahr betrat der erste Mensch den Mond?', 1969, '', 1940, 2000, 1], ['In welchem Jahr wurde der Eiffelturm eröffnet?', 1889, '', 1800, 1950, 1], ['In welchem Jahr wurde Google gegründet?', 1998, '', 1980, 2015, 1], ['In welchem Jahr ging YouTube online?', 2005, '', 1990, 2020, 1],
-  ['In welchem Jahr wurde Facebook gegründet?', 2004, '', 1990, 2020, 1], ['In welchem Jahr erklärten die USA ihre Unabhängigkeit?', 1776, '', 1600, 1900, 1], ['Seit welchem Jahr dürfen Frauen in Deutschland wählen (beschlossen)?', 1918, '', 1860, 1970, 1], ['In welchem Jahr geschah die Katastrophe von Tschernobyl?', 1986, '', 1950, 2010, 1],
-  ['In welchem Jahr erschien das erste Harry-Potter-Buch?', 1997, '', 1975, 2015, 1], ['In welchem Jahr kam in Deutschland das Euro-Bargeld?', 2002, '', 1985, 2015, 1], ['In welchem Jahr fanden die ersten Olympischen Spiele der Neuzeit statt?', 1896, '', 1800, 1960, 1], ['In welchem Jahr wurde Mozart geboren?', 1756, '', 1600, 1850, 1],
-  ['In welchem Jahr wurde Netflix gegründet?', 1997, '', 1980, 2015, 1], ['In welchem Jahr starb Elvis Presley?', 1977, '', 1950, 2000, 1], ['In welchem Jahr entstand das Spiel Tetris?', 1984, '', 1960, 2005, 1], ['In welchem Jahr wurde die Golden Gate Bridge eröffnet?', 1937, '', 1850, 1990, 1],
-  ['Wie viele Staaten hat Afrika laut den Vereinten Nationen?', 54, '', 20, 90, 1], ['Wie viele Mitgliedstaaten haben die Vereinten Nationen?', 193, '', 100, 260, 1], ['Wie viele Länder sind in der EU (seit 2020)?', 27, '', 10, 50, 1], ['Wie viele chemische Elemente sind bekannt und benannt?', 118, '', 50, 220, 1],
-  ['Wie viele Knochen hat ein erwachsener Mensch?', 206, '', 80, 400, 1], ['Wie viele Folgen hat die Serie „Friends“?', 236, '', 80, 450, 1], ['Wie viele Folgen hat „Breaking Bad“?', 62, '', 20, 160, 1], ['Wie viele Sekunden hat ein Tag?', 86400, '', 20000, 160000, 400],
-  ['Wie viele Stunden hat ein normales Jahr?', 8760, '', 3000, 16000, 20], ['Wie viele Tasten hat ein übliches Klavier?', 88, '', 40, 150, 1],
-];

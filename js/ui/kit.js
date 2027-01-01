@@ -7,7 +7,7 @@ export function timer(api, total) {
   const bar = h('i'), num = h('b'), el = h('div.timer', h('div.track', bar), num);
   let last = 0;
   const id = setInterval(() => {
-    const left = api.left(), sec = Math.ceil(left / 1000);
+    const left = api.left(), sec = Math.ceil(Math.min(left, total) / 1000);
     el.style.visibility = left ? 'visible' : 'hidden';
     bar.style.transform = `scaleX(${Math.min(1, left / total)})`;
     if (sec !== last) { last = sec; num.textContent = sec; el.classList.toggle('low', sec <= 5); if (sec <= 5 && sec > 0 && !api.paused()) play('tick'); }

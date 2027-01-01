@@ -147,11 +147,11 @@ const PARTS = {
     const left = await A.evaluate(() => window.__session.room.view(0).game.left); await wait(4000);
     assert.ok(Math.abs(await A.evaluate(() => window.__session.room.view(0).game.left) - left) < 500);
     await hide(false); await x.until('läuft weiter', async () => !(await x.room()).paused);
-    for (const end = Date.now() + 90000; (await x.room()).phase === 'game' && Date.now() < end;) { // Beide spielen die ganze Show durch
+    for (const end = Date.now() + 120000; (await x.room()).phase === 'game' && Date.now() < end;) { // Beide spielen die ganze Show durch
       const q = await x.s(), k = q.plan[q.i].k;
       for (const p of [A, B]) {
         const go = (l) => l.tap({ timeout: 600 }).catch(() => {});
-        if (q.phase === 'show') await go(p.getByRole('button', { name: 'Weiter' })); else if (q.phase === 'play') { if (k === 'blitz') { for (let i = 0; i < 15; i++) await go(p.locator('.bz .yes')); } else if (k === 'est') await go(p.getByRole('button', { name: 'Einloggen' })); else if (k !== 'cat' || p === (q.by ? B : A)) await go(p.locator('.opt:not(:disabled)').first()); }
+        if (q.phase === 'show') await go(p.getByRole('button', { name: 'Weiter' })); else if (q.phase === 'intro') await go(p.getByRole('button', { name: 'Los' })); else if (q.phase === 'play') { if (k === 'blitz') { for (let i = 0; i < 16; i++) await go(p.locator('.bz .yes')); } else if (k === 'more') { for (let i = 0; i < 18; i++) await go(p.locator('.qpair .pa1')); } else if (k === 'sort') { for (let i = 0; i < 4; i++) await go(p.locator('.srt:not(.picked):not(:disabled)').first()); await go(p.getByRole('button', { name: 'Abgeben' })); } else if (k === 'est') await go(p.getByRole('button', { name: 'Einloggen' })); else if (k !== 'cat' || p === (q.by ? B : A)) await go(p.locator('.opt:not(:disabled)').first()); }
       }
       await wait(150);
     }

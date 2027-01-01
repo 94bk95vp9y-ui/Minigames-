@@ -4,6 +4,7 @@ import { Room } from './room.js';
 import { Chat } from './chat.js';
 import { botMove } from '../games/bots.js';
 import { store } from './store.js';
+import { VERSION } from '../config.js';
 import { SKETCHES } from '../games/draw/sketches.js';
 import { LIVE } from '../games/live.js';
 
@@ -23,6 +24,7 @@ export class SoloSession {
     this.born = Date.now();
     this.level = store.get('robo') ?? 1; // 0 leicht, 1 mittel, 2 schwer
     this.room = Room.create(this.code, { id: me.id, name: me.name || 'Du' });
+    this.room.d.memory = store.seen(VERSION);
     this.room.d.players[1] = { id: 'bot', name: 'Robo' };
   }
 
@@ -41,6 +43,7 @@ export class SoloSession {
 
   #changed() {
     if (this.closed) return;
+    store.set('seen', { v: VERSION, m: this.room.d.memory });
     this.on.view(this.room.view(0));
     this.#think();
     this.#sketch();
