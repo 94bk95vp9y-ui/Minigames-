@@ -51,7 +51,7 @@ export default function mount(root, api) {
     stick(-a - 78, -a - 42, '#8a4320'); stick(-a - 42, -a - 3, '#ffc81e'); stick(-a - 3, -a, PAPER); g.restore();
   }
   function paint(g) {
-    g.translate(M, M); table(g);
+    s2.layer('table', 0, (q) => { q.translate(M, M); table(q); }); g.translate(M, M);
     if (!v) return;
     if (sim) {
       const want = Math.min(simEnd, Math.floor((performance.now() - simT) / 1000 * 240)), before = sim.b.map((q) => q && [q.x, q.y]);
@@ -97,7 +97,7 @@ export default function mount(root, api) {
       const g = v.groups?.[p]; fill(trays[k], g === undefined ? h('small', k ? '' : 'Noch offen: Versenke eine Kugel') : [1, 2, 3, 4, 5, 6, 7].map((n) => n + g * 8).concat(8).map((i) => h('i', { class: `mb b${i}${v.balls[i] ? '' : ' out'}` }, i)));
     });
   }
-  s2.loop();
+  s2.loop(() => !!sim || falls.length > 0 || (mine() && (v.hand || v.aims.length < 8) ? 'slow' : false));
   return {
     destroy: s2.stop, wait: () => (sim ? Math.max(0, simEnd / 240 * 1000 - (performance.now() - simT)) + 60 : 0),
     fx(d) { if (Array.isArray(d.d) && d.d.every(Number.isFinite)) theirs = d; },

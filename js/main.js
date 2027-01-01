@@ -8,10 +8,12 @@ import { play, buzz, sound, setSound } from './ui/sound.js';
 import { store } from './room/store.js';
 import { HostSession, GuestSession } from './room/session.js';
 import { SoloSession } from './room/solo.js';
-import { LIST, META, CATS } from './games/index.js';
+import { LIST, META, CATS, viewOf, loadView } from './games/index.js';
+import { wakeStages } from './ui/kit.js';
 import { optionText, cleanOptions } from './games/util.js';
 import { gameStats, record } from './room/profile.js';
 import { burst, party, pop, shake, bump, step, snap, hit, roll } from './ui/juice.js';
+import { watchUpdates, applyUpdate, forceUpdate } from './update.js';
 import { newCode, cleanCode, CODE_LENGTH } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -180,24 +182,29 @@ function leave() {
   session?.leave(); session = null; view = null; link = null; closeGame();
   wake?.release?.().catch(() => {}); wake = null;
   clearHash();
-  title();
+  if (!applyUpdate()) title();
 }
 async function keepAwake() { try { if (session && !document.hidden) wake = await navigator.wakeLock?.request('screen'); } catch { /* nicht unterstützt */ } }
 document.addEventListener('visibilitychange', keepAwake);
 
-function onProblem(p) {
-  if (p === 'version-peer') { toast('Ihr habt verschiedene Versionen. Bitte beide die Seite neu laden.', 6000); return; }
+function onProblem(p, older) {
+  if (p === 'version-peer') {
+    if (older) forceUpdate().then((ok) => ok || toast('Ihr habt verschiedene Versionen. Bitte beide die Seite neu laden.', 6000)); else toast(`Das andere Handy hat noch eine ältere Version und lädt gerade neu.`, 6000);
+    return;
+  }
+  if (p === 'version' && older) forceUpdate();
   const code = session?.code;
   session = null; view = null; closeGame();
   const T = {
     full: ['Raum ist voll', 'Hier spielen schon zwei. Prüfe den Code oder versuche es gleich nochmal.'],
-    version: ['Neue Version verfügbar', 'Bitte ladet beide die Seite neu, damit ihr dieselbe Version habt.'],
+    version: older ? ['Neue Version', 'Wird gerade geladen. Dauert es länger, tippe auf Neu laden.'] : ['Gleich geht’s los', 'Das andere Handy holt sich gerade die neue Version. Klappt es nicht, ladet dort die Seite neu.'],
     duplicate: ['Woanders geöffnet', 'Der Raum läuft gerade in einem anderen Tab auf diesem Handy.'],
   }[p];
   setScreen('problem', () => ({ el: h('section.screen.wait2', h('div.half.miss.p0', poster('h2', T[0], T[0].split(' ').reduce((a, w) => (a.length && (a.at(-1) + w).length < 11 ? [...a.slice(0, -1), a.at(-1) + ' ' + w] : [...a, w]), []), 0.17), h('p.hint', T[1])), h('div.acts2',
     h('button.btn.main.wide', { onclick: () => (p === 'full' ? enter(code) : location.reload()) }, p === 'full' ? 'Nochmal versuchen' : p === 'version' ? 'Neu laden' : 'Hier weiterspielen'),
     h('button.btn.wide', { onclick: () => { clearHash(); title(); } }, 'Zur Startseite'))) }));
   sheet(null);
+  if (p === 'version' && !older) { const now = screen; setTimeout(() => { if (screen === now && !session) enter(code); }, 7000); } // dort wird gerade neu geladen, also gleich nochmal anklopfen
 }
 
 async function share() {
@@ -281,6 +288,10 @@ function card(id, size) {
   const tally = h('span.tally'), isNew = META[id].neu && !view.tally[id], el = h('button.gcard.tone', { class: size + (TITLE[id]?.length > 1 ? ' two' : ''), style: tone(id), onclick: () => detail(id, el) }, nameOf('h3', id, size === 'w' ? 0.2 : 0.17, 1.25), h('span.ico', { svg: ART[id] }), tally, isNew && h('span.neu', 'Neu'));
   return { el, tally };
 }
+// Alle Spielansichten nach und nach im Hintergrund holen, damit jedes Spiel sofort aufgeht.
+let loading = false;
+const calmly = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 120));
+function preload() { if (loading) return; loading = true; const todo = [...LIST], next = () => { const id = todo.shift(); if (id) loadView(id).catch(() => { loading = false; }).then(() => calmly(next)); }; setTimeout(() => calmly(next), 600); }
 function renderLobby() {
   closeGame();
   if (picked) { hub(picked); return; }
@@ -298,6 +309,7 @@ function renderLobby() {
     return { head, state, tallies, el: h('section.screen.lobby', h('div.topline', h('button.round', { 'aria-label': 'Raum verlassen', svg: I.close, onclick: askLeave }), session.solo && strength(), h('div.pair', talkButton(), gear())), head, state, bar, wall) };
   });
   const m = view.me, o = 1 - m, ok = session.solo || (link?.peer === 'online' && link.self === 'online');
+  preload();
   const key = JSON.stringify([view.players, view.score, ok]);
   if (s.key !== key) {
     s.key = key; const big = (p) => h('div', { class: `${pc(p)}${p === o && !ok ? ' off' : ''}`, style: { '--sh': share2(view.score[p], view.score[1 - p]) } }, h('div.who', view.players[p].name), h('div.score', { style: { '--st': `${70 + Number(share2(view.score[p], view.score[1 - p])) * 0.9}%` } }, view.score[p]));
@@ -310,6 +322,7 @@ function renderLobby() {
 // ---------- Eigene Seite jedes Spiels ----------
 const chosen = (id) => cleanOptions(META[id].options, store.get('opt:' + id) || {});
 function hub(id) {
+  loadView(id).catch(() => {});
   const mt = META[id], best = gameStats(id).best, t = view.tally[id] || [0, 0], m = view.me, o = 1 - m, opt = chosen(id);
   const pick = (k, v) => { opt[k] = v; store.set('opt:' + id, opt); };
   const go = () => {
@@ -401,7 +414,7 @@ function renderSheets() {
     return;
   }
   if (view.phase === 'lobby' && view.proposal) {
-    const { g, by } = view.proposal, mt = META[g], mine = by === view.me;
+    const { g, by } = view.proposal, mt = META[g], mine = by === view.me; loadView(g).catch(() => {});
     if (!mine) picked = null;
     sheet('prop' + g + by, () => [mini(g), h('h2', mine ? `${mt.name}?` : mt.co ? `${o} hat Lust auf ${mt.name}` : `${o} möchte ${mt.name} spielen`), tagText(g, view.proposal.o) && h('p.pill.mid', tagText(g, view.proposal.o)),
       mine ? h('p.hint.dots', `Warte auf ${o}`) : h('ul', mt.rules.map((r) => h('li', h('span', r)))),
@@ -433,16 +446,19 @@ function renderGame() {
       play: (n) => { if (n === 'bad') snap(); play(n); },
       hit: (t, x = {}) => hit(t, { p: m, ...x }),
     };
-    game = { key, seq: view.seq, chips, net, status, api, src: null };
-    game.inst = META[view.game.id].mount(stage, api);
-    if (!view.game.v.series?.show && view.phase === 'game') { const se = view.game.v.series, el = h('div.intro', { 'aria-hidden': 'true' }, se?.n ? poster('div', '', [`Satz ${se.n + 1}`], 0.2) : nameOf('div', view.game.id, 0.2, 1.25)); screen.el.append(el); setTimeout(() => el.remove(), 850); }
+    const id = view.game.id, mount = viewOf(id), now = game = { key, seq: view.seq, chips, net, status, api, src: null };
+    if (!mount) { // Ansicht noch unterwegs: Rahmen zeigen, sobald sie da ist neu aufbauen
+      const get = (n) => loadView(id).then(() => { if (game === now) { game.key = null; render(); } }, () => { if (game === now) setTimeout(get, Math.min(5000, 700 * n), n + 1); });
+      game.inst = { update: () => 'Einen Moment …' }; get(1);
+    } else game.inst = mount(stage, api);
+    if (mount && !view.game.v.series?.show && view.phase === 'game') { const se = view.game.v.series, el = h('div.intro', { 'aria-hidden': 'true' }, se?.n ? poster('div', '', [`Satz ${se.n + 1}`], 0.2) : nameOf('div', view.game.id, 0.2, 1.25)); screen.el.append(el); setTimeout(() => el.remove(), 850); }
   }
   const g = view.game, v = g.v;
   if (game.src !== view) {
     const prev = game.src?.game?.v;
     game.api.lastLeft = game.api.left(); // Restzeit im Moment des Zugs
     game.src = view; game.until = g.left ? Date.now() + g.left : 0; game.frozen = g.left;
-    game.text = game.inst.update(v, prev, g.left);
+    game.text = game.inst.update(v, prev, g.left); wakeStages();
     game.was = prev ? prev.turn : null; game.fresh = !!prev;
     head();
   }
@@ -505,7 +521,7 @@ function onFx(d) {
   if (typeof d.c === 'string') { if (chatOn) { say([...d.c].slice(0, 80).join(''), 1 - view.me); play('join'); buzz([15, 40, 15]); } else session.fx({ off: 1 }); return; }
   if (d.off) { toast(`${other()} hat den Chat ausgeschaltet.`); return; }
   if (typeof d.e === 'string') { react([...d.e].slice(0, 3).join(''), 1 - view.me); return; }
-  if (game && d.g === game.seq) game.inst.fx?.(d.d);
+  if (game && d.g === game.seq) { game.inst.fx?.(d.d); wakeStages(300); }
 }
 function react(e, p) {
   const el = h('div.fly', { class: pc(p), style: { left: p === view.me ? `${12 + Math.random() * 18}%` : `${56 + Math.random() * 18}%` } }, e, p !== view.me && h('small', view.players[p].name));
@@ -521,4 +537,5 @@ function boot() {
   else title();
 }
 addEventListener('hashchange', () => { const c = cleanCode(location.hash.slice(1)); if (c.length === CODE_LENGTH && c !== session?.code) location.reload(); });
-boot();
+boot(); window.__up = true;
+watchUpdates(() => screen?.name === 'title');

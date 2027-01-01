@@ -369,6 +369,29 @@ PARTS['Neue Duelle mit dem Finger'] = async () => {
   return x;
 };
 
+// Vorrat auf dem Handy (sw.js), Updates und der Wächter gegen leere Bildschirme, mit einem Server, der Versionen wechseln kann.
+PARTS['Offline starten, Update einspielen, kaputter Start'] = async () => {
+  const { createServer } = await import('node:http'), { readFile } = await import('node:fs/promises'), port = PORT + 21, errors = [], T = { js: 'text/javascript', css: 'text/css', html: 'text/html', svg: 'image/svg+xml', woff2: 'font/woff2' };
+  const site = { stamp: 'Fri, 01 Jan 2027 10:00:00 GMT', text: {}, hits: 0 }; let s; const up = () => new Promise((ok) => { s = createServer(async (q, r) => { site.hits++; const p = new URL(q.url, 'http://x').pathname.slice(1) || 'index.html'; let b; try { b = await readFile(new URL('../' + p, import.meta.url)); } catch { r.writeHead(404); return r.end(); } const f = site.text[p]; if (f) b = f(String(b)); r.writeHead(200, { 'content-type': T[p.split('.').pop()] || 'text/plain', 'last-modified': site.stamp, 'cache-control': 'max-age=600' }); r.end(b); }).listen(port, ok); });
+  await up(); const phone = async (d = 'iPhone 13') => { const p = await (await browser.newContext({ ...devices[d], deviceScaleFactor: 1 })).newPage(); p.setDefaultTimeout(15000); p.on('pageerror', (e) => errors.push(e.stack)); return p; };
+  const stock = async (p) => { for (let i = 0; i < 80; i++) { if (await p.evaluate(async () => { const c = await caches.open('revanche-info'); return (await c.keys()).some((q) => q.url.endsWith('_jetzt')); })) return; await wait(250); } assert.fail('Vorrat wird nicht angelegt'); };
+  const A = await phone(), url = `http://localhost:${port}/?sw=1`; await A.goto(url); await A.getByText('Allein gegen Robo').waitFor(); await stock(A);
+  s.closeAllConnections(); await new Promise((ok) => s.close(ok)); const before = site.hits; // Netz weg
+  await A.goto('about:blank'); await A.goto(url); await A.getByText('Allein gegen Robo').tap(); await A.locator('.gcard').first().tap(); await A.getByRole('button', { name: 'Spielen' }).tap(); await A.waitForSelector('.game .stage canvas'); assert.equal(site.hits, before, 'alles aus dem Vorrat');
+  await up(); site.stamp = 'Fri, 01 Jan 2027 12:00:00 GMT'; site.text['js/main.js'] = (t) => t + '\nwindow.__neu = 1;'; // Veröffentlichung
+  await A.goto('about:blank'); await A.goto(url); await A.waitForFunction(() => window.__neu === 1, null, { timeout: 20000 }); await A.getByText('Allein gegen Robo').waitFor();
+  // Zwei Handys mit verschiedenen Versionen finden von selbst zusammen
+  const b0 = nextPort++; await broker(b0); const two = `${url}&broker=ws://localhost:${b0}`, B = await phone('Galaxy S9+');
+  await A.goto(two); await A.getByText('Zu zweit spielen').tap(); await A.getByLabel('Dein Name').fill('Tom'); await A.getByText('Raum erstellen').tap(); const code = await A.locator('.code').textContent(); await A.evaluate(() => sessionStorage.removeItem('wirzwei:neu')); // die Bremse "höchstens einmal pro Minute" hier lösen
+  site.stamp = 'Fri, 01 Jan 2027 14:00:00 GMT'; site.text['js/config.js'] = (t) => t.replace(/VERSION = \d+/, 'VERSION = 99'); site.text['js/main.js'] = (t) => t + '\nwindow.__neu = 2;';
+  await B.goto(`${two}#${code}`); await B.getByLabel('Dein Name').fill('Lea'); await B.getByRole('button', { name: 'Beitreten' }).tap();
+  await Promise.all([A, B].map((p) => p.waitForSelector('.lobby', { timeout: 40000 }))); assert.equal(await A.evaluate(() => window.__neu), 2, 'Tom hat sich selbst aktualisiert');
+  // Alte und neue Datei gemischt: Der Start scheitert, der Wächter holt alles frisch
+  const C = await phone(), n = errors.length; let k = 0; site.text['js/config.js'] = (t) => (k++ ? t : t.replace('export const cleanCode', 'const cleanCode'));
+  await C.goto(`http://localhost:${port}/`); await C.getByText('Allein gegen Robo').waitFor({ timeout: 20000 }); assert.ok(k > 1 && errors.length > n, 'der Start war wirklich kaputt'); errors.length = n; s.closeAllConnections(); s.close();
+  return { errors };
+};
+
 PARTS['Chat und Wortbombe'] = async () => {
   const x = await pair(), { A, B } = x, TALK = 'Reaktion oder Nachricht senden';
   const chat = async (p, t) => { await p.getByLabel(TALK).tap(); await p.getByLabel('Nachricht', { exact: true }).fill(t); await p.getByLabel('Senden', { exact: true }).tap(); };

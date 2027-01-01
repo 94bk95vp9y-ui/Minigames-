@@ -41,14 +41,26 @@ export const tag = (api, p) => h('span.tag', { class: pc(p) }, p === api.me ? 'D
 export { h, fill, pc };
 
 // Zeichenfläche in Weltkoordinaten (w x h), scharf auf jedem Display. draw(g) malt neu.
+const stages = new Set();
+export const wakeStages = (ms) => stages.forEach((s) => s.wake(ms)); // neuer Spielstand oder Live-Daten: kurz wieder malen
+document.fonts?.addEventListener?.('loadingdone', () => wakeStages());
 export function stage2d(w, ht, draw) {
   const el = h('canvas.fit.canvas', { style: { '--ar': `${w}/${ht}` } }), g = el.getContext('2d');
-  let id = 0, dead = false;
+  let id = 0, dead = false, until = 0, odd = false, busy = null; const layers = {};
   const size = () => { const k = Math.min(window.devicePixelRatio || 1, 2.5), cw = Math.round(el.clientWidth * k), ch = Math.round(el.clientHeight * k); if (cw && ch && (el.width !== cw || el.height !== ch)) { el.width = cw; el.height = ch; } };
   const paint = () => { if (dead || !el.width) return; g.setTransform(el.width / w, 0, 0, el.height / ht, 0, 0); g.clearRect(0, 0, w, ht); draw(g); };
   const ro = new ResizeObserver(() => { size(); paint(); }); ro.observe(el);
-  const loop = () => { if (dead) return; paint(); id = requestAnimationFrame(loop); };
+  const wake = (ms = 400) => { until = Math.max(until, performance.now() + ms); };
+  // loop(f): f sagt je Bild, ob sich etwas bewegt: true malt jedes Bild, 'slow' jedes zweite, false gar nicht. Schont Akku und Handy.
+  const loop = (f) => { if (typeof f === 'function') busy = f; if (dead) return; const b = !busy || performance.now() < until || busy(); odd = !odd; if (b === 'slow' ? odd : b) paint(); id = requestAnimationFrame(loop); };
+  // Was sich nicht bewegt, wird einmal gemalt und danach nur noch kopiert. Neu gemalt wird, wenn sich key ändert.
+  const layer = (name, key, f) => {
+    const l = layers[name] ||= { c: document.createElement('canvas') }, full = `${el.width}x${el.height}/${key}`;
+    if (l.key !== full) { l.key = full; l.c.width = el.width; l.c.height = el.height; const q = l.c.getContext('2d'); q.setTransform(el.width / w, 0, 0, el.height / ht, 0, 0); f(q); }
+    g.drawImage(l.c, 0, 0, w, ht);
+  };
+  const stage = { wake }; stages.add(stage); wake(); for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) el.addEventListener(t, () => wake());
   el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-  return { el, g, paint, loop, stop() { dead = true; cancelAnimationFrame(id); ro.disconnect(); }, px(x, y) { const b = el.getBoundingClientRect(); return [b.left + x / w * b.width, b.top + y / ht * b.height]; }, at(e) { const b = el.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * w, (e.clientY - b.top) / b.height * ht]; } };
+  return { el, g, paint, loop, wake, layer, stop() { dead = true; stages.delete(stage); cancelAnimationFrame(id); ro.disconnect(); }, px(x, y) { const b = el.getBoundingClientRect(); return [b.left + x / w * b.width, b.top + y / ht * b.height]; }, at(e) { const b = el.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * w, (e.clientY - b.top) / b.height * ht]; } };
 }
 export const COL = ['#f23c22', '#2b55f5'], DARK = ['#b5260f', '#1733ad']; // Rot und Blau: nur für die Spieler

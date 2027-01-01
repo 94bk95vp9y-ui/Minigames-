@@ -48,11 +48,14 @@ export default function mount(root, api) {
     if (shake > 0.2) { g.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= 0.88; }
     g.fillStyle = '#ffc81e'; g.beginPath(); g.arc(168, 92, 34, 0, 7); g.fill();
     g.fillStyle = '#fff3dc'; for (const k of clouds) { k[0] = (k[0] + (vis.wind * 0.2 + 1) * dt + 300) % 300; const x = k[0] - 30, s = k[2]; for (const [a, b, r] of [[0, 0, 7], [8, -3, 9], [18, 0, 7]]) { g.beginPath(); g.ellipse(x + a * s, 30 + k[1] + b * s, r * s * 1.3, r * s * 0.7, 0, 0, 7); g.fill(); } }
+    let soil = 7; for (const q of vis.h) soil = (soil * 31 + q * 10) | 0; // neuer Krater, neues Bild
+    s2.layer('land', soil, (g) => {
     for (const [col, b, a, f] of [['#f5772a', 96, 17, 0.028], ['#c9501b', 72, 13, 0.043]]) { g.fillStyle = col; g.beginPath(); g.moveTo(0, VH); for (let x = 0; x <= W; x += 6) g.lineTo(x, Y(b + Math.sin(x * f + b) * a + Math.sin(x * f * 2.3) * a * 0.4)); g.lineTo(W, VH); g.fill(); }
     const land = () => { g.beginPath(); g.moveTo(0, VH); for (let i = 0; i < N; i++) g.lineTo(i * 2, Y(vis.h[i])); g.lineTo(W, VH); g.closePath(); };
     g.fillStyle = '#4a2012'; land(); g.fill(); g.save(); g.clip(); g.lineJoin = 'round';
     for (const [w, c] of [[8, '#17130e'], [4, '#93dfb8']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < N; i++) g.lineTo(i * 2, Y(vis.h[i])); g.stroke(); }
     g.fillStyle = '#6b3320'; for (let k = 0; k < 40; k++) { g.beginPath(); g.ellipse((k * 53) % W, VH - (k * 29) % 90, 3 + k % 4, 1.6, 0, 0, 7); g.fill(); } g.restore();
+    });
     if (vis.crate !== null) { const x = vis.crate, y = Y(heightAt(vis.h, x)) - 4 + Math.sin(now / 400) * 0.6; g.fillStyle = '#17130e'; g.fillRect(x - 6, y - 7, 12, 11); g.fillStyle = '#ffc81e'; g.fillRect(x - 5, y - 6, 10, 9); g.fillStyle = '#17130e'; g.font = '900 9px Anybody'; g.textAlign = 'center'; g.fillText('?', x, y + 1.6); }
     tx = tx.map((x, p) => (Math.abs(vis.x[p] - x) < 0.3 ? vis.x[p] : x + Math.sign(vis.x[p] - x) * Math.min(Math.abs(vis.x[p] - x), 34 * dt)));
     const ang = [0, 1].map((p) => (p === me ? deg : theirs?.a ?? vis.aim[p][0]));
@@ -84,7 +87,7 @@ export default function mount(root, api) {
   el.addEventListener('pointerdown', (e) => { if (!mine()) return; el.setPointerCapture(e.pointerId); aiming = true; aimAt(e); });
   el.addEventListener('pointermove', (e) => { if (aiming && mine()) aimAt(e); });
   for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => { aiming = false; });
-  s2.loop();
+  s2.loop(() => !!(anim || aiming) || parts.length > 0 || pops.length > 0 || shake > 0.2 || (vis && tx.some((x, p) => x !== vis.x[p])) || 'slow');
   return {
     destroy: s2.stop, wait: () => (anim ? Math.max(0, ...anim.shells.map((s) => s.pts.length / 2 / 30 * 1000 - (performance.now() - anim.t))) + 250 : 0),
     fx(d) { if (Number.isFinite(d.a) && Number.isFinite(d.p) && d.n === v?.n) theirs = { a: d.a, p: d.p }; },

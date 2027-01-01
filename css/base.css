@@ -141,3 +141,8 @@ svg { display: block; }
 @container layer (max-height: 620px) { .sheet { gap: 10px; padding-top: 16px; } .sheet .mposter { height: 130px; margin-top: -16px; } .sheet .mposter .ico { width: 148px; } .sheet .btn { min-height: 48px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::view-transition-group(*) { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } .fly { animation-duration: 1.5s !important; } }
 @media (orientation: landscape) and (max-height: 460px) and (min-width: 560px) and (pointer: coarse) { body::after { content: 'Bitte dreh dein Handy ins Hochformat.'; position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: var(--sun); color: var(--k); font: 800 22px Anybody; } }
+
+/* Startbild, bis das Skript läuft. Steht es still, hilft js/guard.js. */
+.splash { min-height: var(--vh); display: grid; place-content: center; justify-items: center; gap: 18px; background: linear-gradient(90deg, var(--p0) 50%, var(--p1) 0); color: var(--pa); }
+.splash b { font: 900 semi-expanded 40px/1 Anybody, sans-serif; text-transform: uppercase; background: var(--k); padding: 14px 16px 12px; } .splash i { width: 120px; height: 8px; background: var(--k); overflow: hidden; } .splash i::after { content: ''; display: block; width: 40%; height: 100%; background: var(--sun); animation: wait 1s infinite alternate ease-in-out; } @keyframes wait { to { transform: translateX(150%); } }
+.splash.stuck { background: var(--k); padding: 24px; text-align: center; } .splash.stuck p { font: 700 19px/1.3 Familjen, sans-serif; max-width: 260px; } .splash.stuck .btn { width: auto; }

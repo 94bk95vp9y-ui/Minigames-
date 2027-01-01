@@ -25,11 +25,14 @@ export default function mount(root, api) {
   function paint(g) {
     if (!c) return;
     const now = performance.now();
+    s2.layer('grass', v.i, (g) => {
     g.translate(M, M);
     g.fillStyle = '#17130e'; g.fillRect(-M, -M, W + 2 * M, H + 2 * M);
     g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
-    for (let y = 0; y < H; y += 12.5) { g.fillStyle = (y / 12.5) % 2 ? '#17a871' : '#109a65'; g.fillRect(0, y, W, 12.5); }
+    for (let y = 0; y < H; y += 12.5) { g.fillStyle = (y / 12.5) % 2 ? '#17a871' : '#109a65'; g.fillRect(0, y, W, 13); }
     for (const b of c.sand || []) { g.fillStyle = '#ffd866'; box(g, b, 6); g.fill(); g.fillStyle = '#17130e55'; for (let k = 0; k < 16; k++) { g.beginPath(); g.arc(b[0] + 3 + (k * 37 % 97) / 97 * (b[2] - 6), b[1] + 3 + (k * 61 % 89) / 89 * (b[3] - 6), 0.5, 0, 7); g.fill(); } }
+    });
+    g.translate(M, M); g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
     for (const b of c.water || []) { g.fillStyle = '#92c9ff'; box(g, b, 6); g.fill(); g.save(); g.clip(); g.strokeStyle = '#fff3dc'; g.lineWidth = 1.1; for (let y = b[1] + 5; y < b[1] + b[3]; y += 7) { g.beginPath(); for (let x = b[0]; x <= b[0] + b[2]; x += 2) g.lineTo(x, y + Math.sin(x / 4 + now / 500 + y) * 0.9); g.stroke(); } g.restore(); }
     for (const b of c.push || []) { g.fillStyle = '#0b4435'; box(g, b, 0); g.fill(); g.save(); g.clip(); g.translate(b[0] + b[2] / 2, b[1] + b[3] / 2); g.rotate(Math.atan2(b[5], b[4])); g.strokeStyle = '#ffc81e'; g.lineWidth = 1.7; g.lineCap = 'butt'; const off = (now / 40) % 10; for (let x = -50; x < 50; x += 10) for (let y = -45; y <= 45; y += 15) { g.beginPath(); g.moveTo(x + off - 2, y - 3); g.lineTo(x + off + 1, y); g.lineTo(x + off - 2, y + 3); g.stroke(); } g.restore(); }
     g.fillStyle = '#0b4435'; g.fillRect(c.tee[0] - 6, c.tee[1] - 4, 12, 8);
@@ -70,7 +73,7 @@ export default function mount(root, api) {
     }
     fill(foot, [me, o].map((p) => h('div', { class: pc(p) }, h('span', p === me ? 'Du' : api.names[p]), h('i', Array.from({ length: MAX }, (_, i) => h('u', { class: i < v.hits[p] ? 'on' : i === c.par ? 'par' : '' }))), h('b', v.done[p] ? '✓' : v.hits[p]))));
   }
-  s2.loop();
+  s2.loop(() => !!(anim[0] || anim[1] || from) || fx.length > 0 || 'slow');
   return {
     destroy() { s2.stop(); clearTimeout(timer); }, wait: () => Math.max(0, ...[0, 1].map((p) => (anim[p] ? anim[p].t + anim[p].path.length / 2 * TICK - performance.now() + 50 : 0))),
     update(n, prev) {

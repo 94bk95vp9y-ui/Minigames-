@@ -59,7 +59,7 @@ class Session {
   fx(data) { this.ch.send('fx', { r: this.role, i: this.me.id, d: data }); }
 
   // Beendet die Sitzung wegen eines Problems und meldet es der Oberfläche.
-  stop(problem) { this.close(); this.on.problem(problem); }
+  stop(problem, older) { this.close(); this.on.problem(problem, older); }
 
   leave() {
     const done = this.ch.send('bye', { r: this.role, i: this.me.id });
@@ -132,7 +132,7 @@ export class HostSession extends Session {
 
   receive(m) {
     const d = this.room.d, seat = d.players[1];
-    if (m.t === 'ping' && m.v !== VERSION) { this.ch.send('no', { r: 'h', i: this.me.id, to: m.i, why: 'version' }); this.on.problem('version-peer'); return; }
+    if (m.t === 'ping' && m.v !== VERSION) { this.ch.send('no', { r: 'h', i: this.me.id, to: m.i, why: 'version', v: VERSION }); this.on.problem('version-peer', m.v > VERSION); return; }
     if (!seat || seat.id !== m.i) {
       if (m.t !== 'ping') return;
       // Ein neues Gerät darf den Platz übernehmen, wenn der bisherige Gast weg ist
@@ -196,13 +196,13 @@ export class GuestSession extends Session {
     if (m.t === 'no') {
       if (m.to !== this.me.id) return;
       if (m.why === 'full' && this.view) return;
-      this.stop(m.why);
+      this.stop(m.why, m.v > VERSION);
       return;
     }
     if (m.t === 'bye') { this.peerLeft = true; this.checkLink(); return; }
     this.seen(m);
     if (m.t === 'ping') {
-      if (m.v !== VERSION) { this.stop('version'); return; }
+      if (m.v !== VERSION) { this.stop('version', m.v > VERSION); return; }
       if (m.rev !== this.rev || m.ep !== this.epoch) this.ping();
     } else if (m.t === 'state' && m.to === this.me.id) {
       if (m.ep === this.epoch && m.rev <= this.rev) return;

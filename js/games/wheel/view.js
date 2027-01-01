@@ -15,7 +15,7 @@ export default function mount(root, api) {
     g.restore(); g.fillStyle = '#17130e'; g.beginPath(); g.arc(100, 112, 17, 0, 7); g.fill(); g.fillStyle = '#ffc81e'; g.beginPath(); g.arc(100, 112, 8, 0, 7); g.fill();
     g.fillStyle = '#17130e'; g.beginPath(); g.moveTo(86, 0); g.lineTo(114, 0); g.lineTo(100, 30); g.fill(); g.fillStyle = '#fff3dc'; g.beginPath(); g.moveTo(92, 3); g.lineTo(108, 3); g.lineTo(100, 20); g.fill();
   });
-  const out = h('div.wout'), list = h('div.wlist'), foot = h('div.foot'); const box = h('div.fitbox', s.el); root.append(out, box, list, foot); s.loop();
+  const out = h('div.wout'), list = h('div.wlist'), foot = h('div.foot'); const box = h('div.fitbox', s.el); root.append(out, box, list, foot); s.loop(() => !!drag || v?.phase === 'spin');
   const spin = () => { if (v.phase === 'idle') api.act({ t: 'spin' }); };
   const ha = (e) => { const [x, y] = s.at(e); return Math.atan2(y - 112, x - 100) / 6.2832; };
   s.el.addEventListener('pointerdown', (e) => { if (v.phase === 'spin') return; s.el.setPointerCapture(e.pointerId); drag = { a: ha(e), d: 0, t: performance.now() }; });

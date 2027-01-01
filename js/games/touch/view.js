@@ -2,7 +2,7 @@ import { h, stage2d, COL } from '../../ui/kit.js';
 import { STAGES, W, H, R, goal } from './rules.js';
 const K = '#17130e', P = '#fff3dc', Y = '#ffc81e';
 export default function mount(root, api) {
-  const me = api.me, o = 1 - me, them = api.names[o]; let v = null, mine = null, foe = null, seen = 0, prog = 0, last = 0, sent = 0, told = -1, was = false, glow = 0;
+  const me = api.me, o = 1 - me, them = api.names[o]; let v = null, mine = null, foe = null, seen = 0, prog = 0, last = 0, sent = 0, told = -1, was = false, glow = 0, said = '';
   const q = (p) => (v.first === p ? 0 : 1), bar = h('i'), dots = h('div.tdots', STAGES.map(() => h('i'))), sub = h('p.hint');
   const ring = (g, x, y, r, c, w = 2.4) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); };
   const heart = (g, x, y, k, c) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i <= 40; i++) { const u = i / 40 * 6.2832; g.lineTo(x + 16 * Math.sin(u) ** 3 * k, y - (13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u)) * k); } g.fill(); };
@@ -20,7 +20,7 @@ export default function mount(root, api) {
     if (foe && here) { foe.x += (foe.tx - foe.x) * Math.min(1, dt * 14); foe.y += (foe.ty - foe.y) * Math.min(1, dt * 14); g.fillStyle = COL[o]; g.beginPath(); g.arc(foe.x, foe.y, 7.5, 0, 7); g.fill(); if (foe.on) ring(g, foe.x, foe.y, 10, COL[o], 1.5); }
     if (mine) { g.fillStyle = COL[me]; g.beginPath(); g.arc(mine[0], mine[1], 7.5, 0, 7); g.fill(); if (on) ring(g, mine[0], mine[1], 10.5, COL[me], 1.8); }
     if (both && foe) heart(g, (mine[0] + foe.x) / 2, (mine[1] + foe.y) / 2 - 15, 0.35 + Math.sin(n / 130) * 0.05, COL[0]);
-    bar.style.transform = `scaleX(${prog})`; sub.textContent = !mine ? 'Leg einen Finger auf die Fläche' : !here ? `${them} hat keinen Finger drauf` : both ? 'Genau so, halten!' : blind ? `Folge dem Finger von ${them}` : !on ? 'Auf deinen Kreis!' : `${them} sucht noch`;
+    bar.style.transform = `scaleX(${prog})`; const say = !mine ? 'Leg einen Finger auf die Fläche' : !here ? `${them} hat keinen Finger drauf` : both ? 'Genau so, halten!' : blind ? `Folge dem Finger von ${them}` : !on ? 'Auf deinen Kreis!' : `${them} sucht noch`; if (say !== said) { said = say; sub.textContent = say; }
   });
   const put = (e) => { const [x, y] = s.at(e); mine = [Math.max(2, Math.min(W - 2, x)), Math.max(2, Math.min(H - 2, y))]; };
   s.el.addEventListener('pointerdown', (e) => { s.el.setPointerCapture(e.pointerId); put(e); }); s.el.addEventListener('pointermove', (e) => { if (mine) put(e); });

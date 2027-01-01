@@ -29,11 +29,14 @@ Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`)
 - Aus dem Raum-Code entstehen Schlüssel und Kanalname. Alles ist verschlüsselt (AES-GCM). Ein sechsstelliger Code reicht für Spielzüge, nicht für Geheimnisse.
 - Wer den Raum erstellt, führt Regeln und Punktestand. Der Stand liegt nur im Browser dieses Handys. Der Gast schickt Aktionen und wiederholt sie, bis sie bestätigt sind.
 - Fehlt jemand, pausiert das Spiel samt Uhr und geht danach weiter.
+- `sw.js` legt jede veröffentlichte Version komplett auf dem Handy ab. Danach startet die Seite sofort, auch bei schlechtem Netz, und gegen Robo sogar offline. Neue Versionen werden im Hintergrund geladen und beim nächsten Start benutzt. Die Dateiliste findet `sw.js` selbst, sie muss nicht gepflegt werden.
+- `js/guard.js` erkennt einen kaputten Start und lädt alles frisch.
 
 ## Ordner
 
 | Pfad | Inhalt |
 |---|---|
+| `sw.js`, `js/update.js`, `js/guard.js` | Schneller Start, Updates, Hilfe bei kaputtem Start |
 | `js/net/` | Verbindung und Verschlüsselung |
 | `js/room/` | Raum, Punktestand, Wiederverbinden, Übungsmodus |
 | `js/main.js`, `js/ui/` | Start, Lobby, Ergebnis, Bausteine |
@@ -43,7 +46,7 @@ Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`)
 
 ## Eigene Fragen und Wörter
 
-Einfach Zeilen ergänzen in `js/games/know/questions.js`, `quiz/questions.js`, `draw/words.js`, `word/words.js`, `talk/cards.js`, `swipe/ideas.js`, `wave/scales.js` oder `canvas/themes.js`. Das Repository ist öffentlich lesbar, also nichts Privates eintragen. Danach `VERSION` in `js/config.js` erhöhen und auf beiden Handys neu laden.
+Einfach Zeilen ergänzen in `js/games/know/questions.js`, `quiz/questions.js`, `draw/words.js`, `word/words.js`, `talk/cards.js`, `swipe/ideas.js`, `wave/scales.js` oder `canvas/themes.js`. Das Repository ist öffentlich lesbar, also nichts Privates eintragen. Danach `VERSION` in `js/config.js` erhöhen. Das ältere Handy lädt dann von selbst neu, wenn ihr euch trefft.
 
 ## Neues Spiel ergänzen
 
@@ -64,8 +67,8 @@ Ohne Sieger: `result` gibt `{ co: true, good, winner: -1, title, head: [Zeilen],
 
 `export default series(spiel, {...})` aus `js/games/series.js` macht daraus ein Spiel mit Gewinnsätzen.
 
-2. `js/games/<id>/view.js` anlegen: `mount(root, api)` baut die Oberfläche und gibt `{ update(v, prev), destroy?(), fx?(d), wait?() }` zurück. `wait()` nennt die Millisekunden bis zum Ende der laufenden Animation. `api.act(a)` sendet einen Zug, `api.hit(ort, { lv, text })` feiert einen Erfolg (lv 1 klein bis 4 riesig). Texteingaben bekommen die Tastatur aus `softKeys()` in `js/ui/kit.js`, damit sich beim Tippen nichts verschiebt.
-3. In `js/games/index.js` Name, Farben, Regeln, Rekord und `mount` eintragen, in `js/games/bots.js` einen Übungsgegner und in `tests/rules.test.js` einen Zufallsspieler ergänzen.
+2. `js/games/<id>/view.js` anlegen: `mount(root, api)` baut die Oberfläche und gibt `{ update(v, prev), destroy?(), fx?(d), wait?() }` zurück. `wait()` nennt die Millisekunden bis zum Ende der laufenden Animation. `api.act(a)` sendet einen Zug, `stage2d()` ist die Zeichenfläche (`loop(f)`: `f` sagt, ob sich gerade etwas bewegt, sonst wird nicht gemalt), `api.hit(ort, { lv, text })` feiert einen Erfolg (lv 1 klein bis 4 riesig). Texteingaben bekommen die Tastatur aus `softKeys()` in `js/ui/kit.js`, damit sich beim Tippen nichts verschiebt.
+3. In `js/games/index.js` Name, Regeln, Rekord und die Ansicht (`VIEWS`) eintragen, in `js/ui/art.js` Plakat und Farben, in `js/games/bots.js` einen Übungsgegner und in `tests/rules.test.js` einen Zufallsspieler ergänzen.
 
 Lobby, Punkte, Revanche und Wiederverbinden funktionieren dann von selbst.
 

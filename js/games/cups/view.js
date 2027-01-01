@@ -23,8 +23,8 @@ export default function mount(root, api) {
   function paint(g) {
     const now = performance.now(); if (!v) return;
     const p = side, target = 1 - p;
-    const q = [[-52, 0], [52, 0], [52, 104], [-52, 104]].map(([x, y]) => at(x, y)), plate = (dy) => { g.beginPath(); q.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y + dy)); g.closePath(); g.fill(); };
-    g.fillStyle = '#17130e'; plate(5); g.fillStyle = '#fff3dc'; plate(0); g.strokeStyle = '#17130e'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(...at(0, 0).slice(0, 2)); g.lineTo(...at(0, 104).slice(0, 2)); g.stroke();
+    s2.layer('table', 0, (g) => { const q = [[-52, 0], [52, 0], [52, 104], [-52, 104]].map(([x, y]) => at(x, y)), plate = (dy) => { g.beginPath(); q.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y + dy)); g.closePath(); g.fill(); };
+    g.fillStyle = '#17130e'; plate(5); g.fillStyle = '#fff3dc'; plate(0); g.strokeStyle = '#17130e'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(...at(0, 0).slice(0, 2)); g.lineTo(...at(0, 104).slice(0, 2)); g.stroke(); });
     const list = (shown || v.cups)[target].filter(Boolean).sort((a, b) => b[1] - a[1]), B = anim && (now - anim.t) / FLY;
     drops = drops.filter((d) => now - d.t < 380 && d.p === target); for (const d of drops) cup(g, ...d.c, d.p, (now - d.t) / 380);
     let drawn = !anim; const fly = () => { const l = anim.l, k = Math.min(1, B), z = Math.sin(k * Math.PI) * 46 + (1 - k) * 4 + (l.hit >= 0 ? k * 13 : 0), tx = l.hit >= 0 ? l.cup[0] : l.x, ty = l.hit >= 0 ? l.cup[1] : l.y, [X, Y, s] = at(tx * k, ty * k, z), [SX, SY, ss] = at(tx * k, ty * k); g.fillStyle = '#17130e55'; g.beginPath(); g.ellipse(SX, SY, 3 * ss, 1.3 * ss, 0, 0, 7); g.fill(); ball(g, X, Y, 3.7 * s); drawn = true; };
@@ -38,7 +38,7 @@ export default function mount(root, api) {
   el.addEventListener('pointerup', () => { if (!drag) return; const d = drag, l = land(d); drag = null; if (d.dy > -9 || !mine()) return; sent = v.n; api.act({ x: Math.round(l.x * 10) / 10, y: Math.round(l.y * 10) / 10 }); });
   el.addEventListener('pointercancel', () => { drag = null; });
   const tell = () => fill(foot, h('p.hint', side === me && v.turn === me ? 'Wisch vom Ball nach oben: Je länger, desto weiter' : side === me ? '\u00a0' : `${api.names[o]} wirft auf deine Becher`)), left = (p) => v.cups[1 - p].filter(Boolean).length;
-  s2.loop();
+  s2.loop(() => !!(anim || drag) || drops.length > 0 || (mine() && side === me ? 'slow' : false));
   return {
     destroy: s2.stop, wait: () => (anim ? Math.max(0, FLY + 700 - (performance.now() - anim.t)) : 0),
     update(n, prev) {
