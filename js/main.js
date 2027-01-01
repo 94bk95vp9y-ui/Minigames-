@@ -360,8 +360,10 @@ const chosen = (id) => cleanOptions(META[id].options, (view.proposal?.g === id &
 const there = () => !gone() || void toast(linkText() || 'Keine Verbindung');
 let dropped = false; // selbst abgelehnt oder zurückgezogen, dann keine Meldung
 function drop() { const { g, by } = view.proposal; dropped = true; play('tap'); session.act({ t: 'decline', g, by }); }
+// Ansicht schon holen, bevor es losgeht, bei der Wortbombe auch das große Wörterbuch
+const ahead = (id) => { loadView(id).catch(() => {}); if (id === 'bomb') import('./games/bomb/words.js').then((m) => m.load()).catch(() => {}); };
 function hub(id) {
-  loadView(id).catch(() => {});
+  ahead(id);
   const mt = META[id], best = gameStats(id).best, t = view.tally[id] || [0, 0], m = view.me, o = 1 - m, opt = chosen(id);
   const hintOf = {}, pick = (k, v) => { opt[k] = v; store.set('opt:' + id, opt); };
   const go = () => {
@@ -457,7 +459,7 @@ function renderSheets() {
   }
   const pr = view.phase === 'lobby' && !session.solo && view.proposal;
   if (pr && pr.by === 0 && !lost) { // der Ersteller startet, kurzer Vorlauf
-    const { g, left } = pr, mt = META[g], mine = view.me === 0, tag = tagText(g, pr.o); loadView(g).catch(() => {});
+    const { g, left } = pr, mt = META[g], mine = view.me === 0, tag = tagText(g, pr.o); ahead(g);
     if (!mine) picked = null;
     const say = (t) => session.act({ t, g });
     sheet(`start${g}${!!left}${view.paused}`, () => [mini(g), h('h2', mine ? `${mt.name} startet` : `${o} startet ${mt.name}`), tag && h('p.pill.mid', tag),

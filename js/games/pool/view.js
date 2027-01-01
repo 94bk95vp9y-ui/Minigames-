@@ -14,13 +14,15 @@ export function ball(g, i, x, y, r = R, spin = 0) {
 export default function mount(root, api) {
   const me = api.me, o = 1 - me;
   let v = null, aim = [0, -1], power = 0, spin = 0, cue = null, drag = null, sim = null, simEnd = 0, simT = 0, rot = [], seen = 0, theirs = null, sentAim = 0, sent = 0, falls = [];
+  let y0 = null;
   const s2 = stage2d(W + 2 * M, H + 2 * M, paint), el = s2.el;
   const knob = h('i'), rail = h('div.power', { role: 'slider', 'aria-label': 'Kraft', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0 }, h('span'), knob);
   const spins = [[1, 'Nachläufer', '↑'], [0, 'Normal', '•'], [-1, 'Rückläufer', '↓']].map(([k, n, t]) => h('button', { 'aria-label': n, onclick: () => { spin = k; api.play('tap'); api.toast(n, 900); tools(); } }, t));
+  const wheel = h('div.finewheel', { 'aria-label': 'Fein zielen', role: 'slider', 'aria-valuenow': 0 });
   const trays = [h('div.tray'), h('div.tray')], pit = h('div.pit', trays[0], trays[1]);
-  root.append(pit, h('div.poolrow', h('div.spin', spins), h('div.fitbox', el), rail));
+  root.append(pit, h('div.poolrow', h('div.cuetools', h('div.spin', spins), wheel), h('div.fitbox', el), rail));
   const mine = () => v?.turn === me && !sim && sent !== v.n + 1 && !api.over();
-  const tools = () => { spins.forEach((b, i) => b.classList.toggle('on', [1, 0, -1][i] === spin)); rail.classList.toggle('off', !mine()); rail.style.setProperty('--p', power); };
+  const tools = () => { spins.forEach((b, i) => b.classList.toggle('on', [1, 0, -1][i] === spin)); for (const q of [rail, wheel]) q.classList.toggle('off', !mine()); rail.style.setProperty('--p', power); };
   const balls = () => { const b = v.balls.map((q) => q); if (cue && v.hand && v.turn === me) b[0] = cue; return b; };
 
   // Zielhilfe: erster Kontakt der Weißen auf gerader Linie
@@ -67,22 +69,32 @@ export default function mount(root, api) {
     if (mine() && v.hand && b[0]) { g.strokeStyle = '#ffc81e'; g.lineWidth = 0.7; g.setLineDash([1.6, 1.2]); g.beginPath(); g.arc(b[0][0], b[0][1], R + 2.4, performance.now() / 700, performance.now() / 700 + 6.28); g.stroke(); g.setLineDash([]); }
   }
   const tell = (force) => { const n = Date.now(); if (!force && n - sentAim < 160) return; sentAim = n; api.fx({ n: v.n, d: aim, p: power, at: v.hand ? balls()[0] : null }); };
+  // Zielen: Der Queue springt nie zum Finger, er dreht sich mit der Wischbewegung um die Weiße. Langsam gewischt dreht er feiner.
+  let last = null;
+  const turn = (a) => { const c = Math.cos(a), n = Math.sin(a), [x, y] = aim, l = Math.hypot(x, y); aim = [(x * c - y * n) / l, (x * n + y * c) / l]; tell(); };
+  const spot = (e) => s2.at(e).map((k) => k - M);
   el.addEventListener('pointerdown', (e) => {
-    if (!mine()) return;
+    if (!mine() || drag || y0 !== null) return;
     el.setPointerCapture(e.pointerId);
-    const [x, y] = s2.at(e).map((k) => k - M), b = balls()[0], near = Math.hypot(b[0] - x, b[1] - y) < 9;
-    drag = v.hand && near ? 'cue' : 'aim';
-    if (drag === 'aim') { const l = Math.hypot(x - b[0], y - b[1]); if (l > 4) aim = [(x - b[0]) / l, (y - b[1]) / l]; tell(); }
+    const [x, y] = spot(e), b = balls()[0];
+    drag = v.hand && Math.hypot(b[0] - x, b[1] - y) < 12 ? 'cue' : 'aim'; last = { id: e.pointerId, x, y, px: e.clientX, py: e.clientY, t: e.timeStamp, ox: b[0] - x, oy: b[1] - y };
   });
   el.addEventListener('pointermove', (e) => {
-    if (!drag || !mine()) return;
-    const [x, y] = s2.at(e).map((k) => k - M), b = balls()[0];
-    if (drag === 'cue') { const nx = Math.max(R, Math.min(W - R, x)), ny = Math.max(v.brk ? 150 : R, Math.min(H - R, y)); if (freeSpot(v.balls, nx, ny)) cue = [Math.round(nx * 100) / 100, Math.round(ny * 100) / 100]; } else { const l = Math.hypot(x - b[0], y - b[1]); if (l > 4) aim = [(x - b[0]) / l, (y - b[1]) / l]; }
-    tell();
+    if (!drag || e.pointerId !== last.id || !mine()) return;
+    const [x, y] = spot(e), b = balls()[0];
+    if (drag === 'cue') { const nx = Math.max(R, Math.min(W - R, x + last.ox)), ny = Math.max(v.brk ? 150 : R, Math.min(H - R, y + last.oy)); if (freeSpot(v.balls, nx, ny)) cue = [Math.round(nx * 100) / 100, Math.round(ny * 100) / 100]; tell(); return; }
+    const rx = (x + last.x) / 2 - b[0], ry = (y + last.y) / 2 - b[1], l = Math.max(34, Math.hypot(rx, ry)), speed = Math.hypot(e.clientX - last.px, e.clientY - last.py) / Math.max(4, e.timeStamp - last.t);
+    const a = (rx * (y - last.y) - ry * (x - last.x)) / (l * l) * Math.min(1, 0.35 + speed * 2.2);
+    Object.assign(last, { x, y, px: e.clientX, py: e.clientY, t: e.timeStamp }); if (a) turn(a);
   });
-  for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => { if (drag) { drag = null; if (v) tell(true); } });
-  let y0 = null;
-  rail.addEventListener('pointerdown', (e) => { if (!mine()) return; rail.setPointerCapture(e.pointerId); y0 = e.clientY; });
+  for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, (e) => { if (drag && e.pointerId === last.id) { drag = null; if (v) tell(true); } });
+  // Rädchen für die letzten Millimeter
+  let w0 = null, roll = 0;
+  wheel.addEventListener('pointerdown', (e) => { if (!mine()) return; wheel.setPointerCapture(e.pointerId); w0 = e.clientY; });
+  wheel.addEventListener('pointermove', (e) => { if (w0 === null || !mine()) return; const d = e.clientY - w0, was = Math.round(roll / 12); w0 = e.clientY; roll += d; wheel.style.setProperty('--r', `${roll}px`); if (Math.round(roll / 12) !== was) api.play('tick'); turn(-d * 0.0011); });
+  for (const t of ['pointerup', 'pointercancel']) wheel.addEventListener(t, () => { if (w0 !== null) { w0 = null; if (v) tell(true); } });
+  wheel.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  rail.addEventListener('pointerdown', (e) => { if (!mine() || drag) return; rail.setPointerCapture(e.pointerId); y0 = e.clientY; });
   rail.addEventListener('pointermove', (e) => { if (y0 === null) return; power = Math.round(Math.max(0, Math.min(1, (e.clientY - y0) / (rail.clientHeight * 0.72))) * 100); tools(); tell(); });
   rail.addEventListener('pointerup', () => {
     if (y0 === null) return; y0 = null;
@@ -105,10 +117,10 @@ export default function mount(root, api) {
       const fresh = prev && n.last && n.last.n !== seen;
       v = n; seen = n.last?.n || 0;
       if (fresh) { const l = n.last, dry = start(l.from, l.shot); while (step(dry)); simEnd = dry.steps; sim = start(l.from, l.shot); simT = performance.now(); rot = []; cue = null; theirs = null; spin = 0; api.play('putt'); setTimeout(() => { if (v !== n || api.over()) return; if (l.foul) { api.toast(l.p === me ? `Foul: ${l.foul}` : `Foul von ${api.names[o]}! Leg die Weiße frei hin.`, 2600); api.play('bad'); } else if (l.msg === 'group') api.toast(n.groups[me] ? 'Du spielst die Halben (9 bis 15)' : 'Du spielst die Vollen (1 bis 7)', 2600); }, simEnd / 240 * 1000 + 80); } else trayPaint();
-      if (n.turn === me && n.balls[0]) { const t = n.aims.map((i) => n.balls[i]).filter(Boolean)[0], b = n.balls[0]; if (t && !drag) { const l = Math.hypot(t[0] - b[0], t[1] - b[1]) || 1; aim = [(t[0] - b[0]) / l, (t[1] - b[1]) / l]; } }
+      if (n.turn === me && n.balls[0]) { const b = n.balls[0], to = (i) => { const t = n.balls[i], l = Math.hypot(t[0] - b[0], t[1] - b[1]) || 1; return [(t[0] - b[0]) / l, (t[1] - b[1]) / l]; }, l = n.aims.filter((i) => n.balls[i]), free = l.find((i) => trace(n.balls, to(i)).hit === i) ?? l[0]; if (free && !drag) aim = to(free); } // zeigt zu Beginn auf eine Kugel, die frei liegt
       tools();
       if (n.turn !== me) return;
-      return n.brk ? 'Anstoß! Zielen, dann rechts ziehen' : n.hand ? 'Freie Weiße: Verschieb sie mit dem Finger' : n.nine ? `Triff zuerst die ${n.aims[0]}` : n.aims[0] === 8 && n.aims.length === 1 ? 'Jetzt die Acht!' : undefined;
+      return n.brk ? 'Anstoß! Wischen zum Drehen' : n.hand ? 'Freie Weiße: Verschieb sie mit dem Finger' : n.nine ? `Triff zuerst die ${n.aims[0]}` : n.aims[0] === 8 && n.aims.length === 1 ? 'Jetzt die Acht!' : undefined;
     },
   };
 }
