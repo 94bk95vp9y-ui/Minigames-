@@ -1,6 +1,7 @@
 // Oberfläche außerhalb der Spiele: Start, Warteraum, Lobby, Ergebnis, Verbindungsanzeige.
 import { h, fill, pc } from './ui/dom.js';
 import { I } from './ui/icons.js';
+import { savePicture } from './ui/pad.js';
 import { ART, TITLE, tone } from './ui/art.js';
 import { line, poster, width, LO, HI } from './ui/type.js';
 import { play, buzz, sound, setSound } from './ui/sound.js';
@@ -57,12 +58,12 @@ function setScreen(name, build) {
 
 // Blätter: je Schlüssel genau eines offen, wird nur bei neuem Inhalt neu gebaut.
 let sheetKey = null;
-function sheet(key, build, { soft, dismiss, cls = '' } = {}) {
+function sheet(key, build, { soft, dismiss, cls = '', style } = {}) {
   if (key === sheetKey) return;
   sheetKey = key;
   if (!key) { layer.replaceChildren(); return; }
   document.activeElement?.blur?.();
-  const open = layer.firstChild, veil = h('div.veil', { class: `${soft ? 'soft' : ''}${open ? ' still' : ''}`, onclick: (e) => { if (e.target === veil && dismiss) dismiss(); } }, h('div.sheet.tone', { class: cls || 'paper-tone', role: 'dialog', 'aria-modal': 'true' }, build()));
+  const open = layer.firstChild, veil = h('div.veil', { class: `${soft ? 'soft' : ''}${open ? ' still' : ''}`, onclick: (e) => { if (e.target === veil && dismiss) dismiss(); } }, h('div.sheet.tone', { class: cls || 'paper-tone', style, role: 'dialog', 'aria-modal': 'true' }, build()));
   layer.replaceChildren(veil);
 }
 
@@ -226,7 +227,8 @@ function onView(v) {
   if (!ended) return;
   const m = v.me, w = v.result.winner, id = v.game.id;
   prize = record(`${v.code}/${session.solo ? session.born : v.epoch}/${v.seq}`, id, m, v.result, { solo: !!session.solo, low: !!META[id].best?.[2] });
-  if (old) setTimeout(() => { if (view?.phase !== 'result' || view.seq !== v.seq) return; play(w === m ? 'win' : w < 0 ? 'good' : 'lose'); if (w === m) { party(); buzz([30, 50, 30, 50, 120]); } }, ms - 900);
+  if (old && v.result.co) setTimeout(() => { if (view?.phase !== 'result' || view.seq !== v.seq) return; play(v.result.good ? 'win' : 'good'); if (v.result.good) { party(); buzz([30, 50, 120]); } }, ms - 900);
+  else if (old) setTimeout(() => { if (view?.phase !== 'result' || view.seq !== v.seq) return; play(w === m ? 'win' : w < 0 ? 'good' : 'lose'); if (w === m) { party(); buzz([30, 50, 30, 50, 120]); } }, ms - 900);
 }
 
 function render() {
@@ -276,7 +278,7 @@ function arrange(ids) {
   return pattern(ids.length).map((size) => [(size === 's' ? one.shift() || two.shift() : two.shift() || one.shift()), size]);
 }
 function card(id, size) {
-  const tally = h('span.tally'), el = h('button.gcard.tone', { class: size + (TITLE[id]?.length > 1 ? ' two' : ''), style: tone(id), onclick: () => detail(id, el) }, nameOf('h3', id, size === 'w' ? 0.2 : 0.17, 1.25), h('span.ico', { svg: ART[id] }), tally);
+  const tally = h('span.tally'), isNew = META[id].neu && !view.tally[id], el = h('button.gcard.tone', { class: size + (TITLE[id]?.length > 1 ? ' two' : ''), style: tone(id), onclick: () => detail(id, el) }, nameOf('h3', id, size === 'w' ? 0.2 : 0.17, 1.25), h('span.ico', { svg: ART[id] }), tally, isNew && h('span.neu', 'Neu'));
   return { el, tally };
 }
 function renderLobby() {
@@ -326,7 +328,7 @@ function hub(id) {
         mt.best && best !== null && h('p.bestline', `${mt.best[0]}: `, h('b', `${best}${mt.best[1] === '%' ? ' %' : mt.best[1] ? ' ' + mt.best[1] : ''}`)),
         Object.entries(mt.options).map(([k, d]) => { const row = h('div.seg', { role: 'group', 'aria-label': d.label }, d.values.map(([v, text]) => h('button', { class: opt[k] === v ? 'on' : '', 'aria-pressed': String(opt[k] === v), onclick: (e) => { pick(k, v); play('tap'); [...row.children].forEach((x) => { x.classList.toggle('on', x === e.currentTarget); x.setAttribute('aria-pressed', String(x === e.currentTarget)); }); } }, text))); return h('div.optrow', h('label', d.label), row); }),
         h('ol.how', mt.rules.map((x) => h('li', h('span', x)))))),
-    h('div.hubfoot', h('button.btn.main', { onclick: go }, go2(session.solo ? 'Spielen' : `${other()} herausfordern`)))) }));
+    h('div.hubfoot', h('button.btn.main', { onclick: go }, go2(session.solo ? (mt.co ? 'Ausprobieren' : 'Spielen') : mt.co ? `Mit ${other()} starten` : `${other()} herausfordern`)))) }));
 }
 const mini = (id) => h('div.mposter.tone', { style: tone(id) }, nameOf('h3', id, 0.19, 1.2), h('span.ico', { svg: ART[id] }));
 
@@ -350,9 +352,10 @@ function renderSheets() {
 
   if (asking) {
     const g = view.phase !== 'lobby', alone = session.solo, out = alone ? 'Üben beenden' : 'Raum verlassen';
-    sheet('leave' + g, () => [h('h2', g ? 'Spiel beenden?' : `${out}?`),
-      h('p.hint', g ? (alone ? 'Diese Runde zählt dann nicht.' : 'Ihr landet beide in der Lobby. Diese Runde zählt dann nicht.') : alone ? 'Der Punktestand gegen Robo wird nicht gespeichert.' : 'Euer Punktestand bleibt gespeichert. Ihr könnt später weiterspielen.'),
-      h('button.btn.main', { onclick: close }, 'Weiterspielen'),
+    const co = g && META[view.game.id].co;
+    sheet('leave' + g, () => [h('h2', co ? 'Aufhören?' : g ? 'Spiel beenden?' : `${out}?`),
+      h('p.hint', co ? (alone ? 'Du landest wieder in der Lobby.' : 'Ihr landet beide in der Lobby.') : g ? (alone ? 'Diese Runde zählt dann nicht.' : 'Ihr landet beide in der Lobby. Diese Runde zählt dann nicht.') : alone ? 'Der Punktestand gegen Robo wird nicht gespeichert.' : 'Euer Punktestand bleibt gespeichert. Ihr könnt später weiterspielen.'),
+      h('button.btn.main', { onclick: close }, co ? 'Weitermachen' : 'Weiterspielen'),
       g && h('button.btn', { onclick: () => { asking = false; session.act({ t: 'lobby', seq: view.seq }); render(); } }, 'Zur Lobby'),
       g && h('button.btn', { onclick: () => { asking = false; tuning = true; render(); } }, 'Einstellungen'),
       h('button.btn.quiet', { onclick: () => { asking = false; leave(); } }, out)], { dismiss: close });
@@ -368,18 +371,24 @@ function renderSheets() {
   }
   if (view.phase === 'result') {
     if (Date.now() < resultAt) { sheet(null); return; }
-    const w = view.result.winner, m = view.me;
+    const w = view.result.winner, m = view.me, again = (text) => [h('button.btn.main.pulse', { disabled: view.again[m], onclick: () => session.act({ t: 'again', seq: view.seq }) }, view.again[m] ? `Warte auf ${o} …` : view.again[1 - m] ? `${text} annehmen` : text),
+      view.again[1 - m] && !view.again[m] && h('p.hint', `${o} ist dabei!`), h('button.btn', { onclick: () => session.act({ t: 'lobby', seq: view.seq }) }, 'Zur Lobby')];
+    if (view.result.co) { // gemeinsam geschafft: kein Sieger, kein Punktestand
+      const r = view.result, pic = game?.inst.picture;
+      sheet('result' + view.seq + view.again, () => [poster('h2', r.title, r.head || [r.title], 0.19, 1.2), r.text && h('p.lead', r.text), pic && h('div.keepsake', pic(), h('button.btn.main', { onclick: () => savePicture(pic(), META[view.game.id].name) }, 'Bild sichern')),
+        r.rows && h('table.rows', r.rows.map((x) => h('tr', h('th', x[0]), h('td', /^@[01]$/.test(x[1]) ? view.players[x[1][1]].name : x[1])))), prize?.record && h('p.new', `Neuer Rekord: ${prize.record} ${META[view.game.id].best[1]}`),
+        again('Nochmal')], { soft: true, cls: 'co', style: tone(view.game.id) });
+      return;
+    }
     sheet('result' + view.seq + view.again, () => {
       const id = view.game.id, mt = META[id], pz = prize, counted = shownWin === view.seq, was = (p) => view.score[p] - (p === w && !counted ? 1 : 0); shownWin = view.seq;
       const box = h('div.final'), side = (p) => { const num = h('div.num', was(p)), el = h('div', { class: pc(p), style: { '--sh': share2(was(p), was(1 - p)) } }, h('div.who', view.players[p].name), num); if (!counted && w >= 0) setTimeout(() => { el.style.setProperty('--sh', share2(view.score[p], view.score[1 - p])); if (p !== w) return; num.textContent = view.score[p]; bump(num, 1.5); if (num.isConnected) hit(num, { p, mine: p === m, lv: 2, text: '+1' }); }, 560); return el; };
       fill(box, side(m), side(1 - m));
       const head = w < 0 ? poster('h2', 'Unentschieden!', ['Unent-', 'schieden!'], 0.16) : w === m ? poster('h2', 'Du gewinnst!', ['Du', 'gewinnst!'], 0.19, 1.2) : poster('h2', `${o} gewinnt!`, [o, 'gewinnt!'], 0.19, 1.2);
-      return [head, h('p.hint', view.result.text), box,
+      return [head, h('p.hint', view.result.text), box, view.result.bet && w >= 0 && h('p.new', `${view.players[1 - w].name} ${view.result.bet}`),
         view.result.rows && h('table.rows', view.result.rows.map((x) => h('tr', h('td', x[1 + m]), h('th', x[0]), h('td', x[2 - m])))),
         pz?.record && h('p.new', `Neuer Rekord: ${pz.record} ${mt.best[1]}`), pz?.streak > 1 && h('p.new', `${pz.streak} Siege in Folge!`),
-        h('button.btn.main.pulse', { disabled: view.again[m], onclick: () => session.act({ t: 'again', seq: view.seq }) }, view.again[m] ? `Warte auf ${o} …` : view.again[1 - m] ? 'Revanche annehmen' : 'Revanche'),
-        view.again[1 - m] && !view.again[m] && h('p.hint', `${o} will eine Revanche!`),
-        h('button.btn', { onclick: () => session.act({ t: 'lobby', seq: view.seq }) }, 'Zur Lobby')];
+        again('Revanche')];
     }, { soft: true, cls: w < 0 ? 'even paper-tone' : `won ${pc(w)}` });
     return;
   }
@@ -394,7 +403,7 @@ function renderSheets() {
   if (view.phase === 'lobby' && view.proposal) {
     const { g, by } = view.proposal, mt = META[g], mine = by === view.me;
     if (!mine) picked = null;
-    sheet('prop' + g + by, () => [mini(g), h('h2', mine ? `${mt.name}?` : `${o} möchte ${mt.name} spielen`), tagText(g, view.proposal.o) && h('p.pill.mid', tagText(g, view.proposal.o)),
+    sheet('prop' + g + by, () => [mini(g), h('h2', mine ? `${mt.name}?` : mt.co ? `${o} hat Lust auf ${mt.name}` : `${o} möchte ${mt.name} spielen`), tagText(g, view.proposal.o) && h('p.pill.mid', tagText(g, view.proposal.o)),
       mine ? h('p.hint.dots', `Warte auf ${o}`) : h('ul', mt.rules.map((r) => h('li', h('span', r)))),
       !mine && h('button.btn.main', { onclick: () => { play('good'); session.act({ t: 'accept', g }); } }, 'Los geht’s'),
       h('button.btn.quiet', { onclick: () => { session.cancelled = mine; session.act({ t: 'decline' }); } }, mine ? 'Zurückziehen' : 'Lieber etwas anderes')]);
@@ -454,7 +463,7 @@ function head() {
     fill(c.sets, !need ? '' : need <= 5 ? Array.from({ length: need }, (_, i) => h('i', { class: i < set.w[c.p] ? 'on' : '' })) : `${set.w[c.p]}`);
     c.el.classList.toggle('on', t === c.p);
   });
-  say1(view.phase === 'result' ? (view.result.winner < 0 ? 'Unentschieden' : view.result.winner === me ? 'Gewonnen!' : `${other()} gewinnt`)
+  say1(view.phase === 'result' ? (view.result.co ? view.result.title : view.result.winner < 0 ? 'Unentschieden' : view.result.winner === me ? 'Gewonnen!' : `${other()} gewinnt`)
     : set?.show ? (set.show.winner === me ? 'Satz für dich!' : set.show.winner < 0 ? 'Kein Punkt' : `Satz für ${other()}`) : game.text ?? (isTurn ? (t === me ? 'Du bist dran' : `${other()} ist dran`) : ''));
   if (isTurn && t === me && game.fresh && game.was !== t) { play('turn'); buzz(20); }
   game.was = t;

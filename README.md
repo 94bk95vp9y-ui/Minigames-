@@ -2,11 +2,14 @@
 
 Private Minispiele-Seite für zwei Personen, jede am eigenen Handy. Statische Webseite ohne eigenen Server, ohne Konten und ohne Schlüssel im Code.
 
-**26 Spiele:**
+**32 Spiele, bei denen es um den Sieg geht:**
 
-- Action: Becherwurf, Dart, Billard, Minigolf, Panzer-Duell, Reaktions-Duell
-- Strategie: Schiffe versenken, Schach, Vier gewinnt, Reversi, Dame, Mühle, Kalaha, Käsekästchen
-- Köpfchen und Glück: Wortbombe, Emoji-Rätsel, Galgenmännchen, Zeichnen & Raten, Kennst du mich?, Quiz-Duell, Wortduell, Wortjagd, Stadt Land Fluss, Letzte Karte, Würfel-Duell, Memory
+- Action: Hochstapler, Flattermann, Obstsalat, Becherwurf, Dart, Billard, Minigolf, Panzer-Duell, Reaktions-Duell
+- Strategie: Minensucher, Schiffe versenken, Schach, Vier gewinnt, Reversi, Dame, Mühle, Kalaha, Käsekästchen
+- Köpfchen: Wortbombe, Emoji-Rätsel, Galgenmännchen, Zeichnen & Raten, Kennst du mich?, Quiz-Duell, Wortduell, Wortjagd, Stadt Land Fluss
+- Glück: Mäxchen, Schnick Schnack Schnuck, Letzte Karte, Würfel-Duell, Memory
+
+**10 Sachen zum gemeinsam Machen, ohne Sieger:** Leinwand, Puzzle, Ein Gedanke, Wellenlänge, Fingerspitzen, Faltmonster, Was machen wir?, Redestoff, Faltgeschichte, Glücksrad. Fertige Bilder lassen sich auf dem Handy sichern.
 
 Jedes Spiel hat eine eigene Seite mit Einstellungen, Duell-Stand und Rekord. Rekorde liegen nur im Browser des jeweiligen Handys.
 
@@ -40,7 +43,7 @@ Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`)
 
 ## Eigene Fragen und Wörter
 
-Einfach Zeilen ergänzen in `js/games/know/questions.js`, `quiz/questions.js`, `draw/words.js` oder `word/words.js`. Das Repository ist öffentlich lesbar, also nichts Privates eintragen. Danach `VERSION` in `js/config.js` erhöhen und auf beiden Handys neu laden.
+Einfach Zeilen ergänzen in `js/games/know/questions.js`, `quiz/questions.js`, `draw/words.js`, `word/words.js`, `talk/cards.js`, `swipe/ideas.js`, `wave/scales.js` oder `canvas/themes.js`. Das Repository ist öffentlich lesbar, also nichts Privates eintragen. Danach `VERSION` in `js/config.js` erhöhen und auf beiden Handys neu laden.
 
 ## Neues Spiel ergänzen
 
@@ -56,6 +59,8 @@ export default {
   view: (s, p) => ({ ...s }),             // was Spieler p sehen darf; turn und points zeigt der Rahmen an
 };
 ```
+
+Ohne Sieger: `result` gibt `{ co: true, good, winner: -1, title, head: [Zeilen], text, rows?: [[name, wert]] }` zurück, dazu `co: true` in `js/games/index.js`. Liefert die Ansicht `picture()`, erscheint das Bild auf dem Ergebnis.
 
 `export default series(spiel, {...})` aus `js/games/series.js` macht daraus ein Spiel mit Gewinnsätzen.
 

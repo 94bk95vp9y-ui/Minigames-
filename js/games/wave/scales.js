@@ -1,0 +1,9 @@
+// Gegensätze für die Wellenlänge: links, rechts
+export const SCALES = `kalt|heiß;leise|laut;nutzlos|unverzichtbar;schlechtes Date|traumhaftes Date;überbewertet|unterschätzt;unromantisch|romantisch;langweilig|aufregend;gesund|ungesund;billig|teuer;harmlos|gefährlich
+peinlich|stolz darauf;für Kinder|für Erwachsene;schnell gemacht|dauert ewig;hässlich|wunderschön;altmodisch|modern;leicht|schwer;riecht schlecht|riecht herrlich;entspannend|stressig;normal|verrückt;klein|riesig
+macht müde|macht wach;sommerlich|winterlich;schlechter Snack|perfekter Snack;schmeckt fad|schmeckt intensiv;weich|hart;selten|alltäglich;Kleinigkeit|Trennungsgrund;guter Film|schlechter Film;traurig|fröhlich;unwichtig|lebenswichtig
+macht man allein|macht man zu zweit;verboten|erlaubt;schlechtes Geschenk|bestes Geschenk;Morgenmensch|Nachteule;langsam|schnell;unsexy|sexy;Schrott|Kunst;Hund|Katze;braucht niemand|braucht jeder;schlechte Angewohnheit|gute Angewohnheit
+nervig|liebenswert;trocken|nass;rund|eckig;leicht zu lernen|schwer zu lernen;geizig|großzügig;schüchtern|mutig;bescheiden|angeberisch;tagsüber|nachts;ungemütlich|kuschelig;gewöhnlich|legendär
+schlechtes Haustier|ideales Haustier;leise Musik|Partymusik;spießig|wild;faul|fleißig;nüchtern betrachtet doof|genial;süß|salzig;kurz|lang;wenig Kalorien|Kalorienbombe;echt|erfunden;unlogisch|logisch
+dumm|schlau;gruselig|niedlich;im Bett|im Büro;hält ewig|geht sofort kaputt;schwach|stark;unbekannt|weltberühmt;Trend|zeitlos;unbequem|bequem;heimlich|öffentlich;sofort verziehen|nie verziehen
+schlechte Ausrede|gute Ausrede;Handgepäck|Umzugswagen;Regenwetter|Sonnenschein;zu Hause|weit weg;egal|Herzenssache;Vorspeise|Nachtisch;lieber nie|lieber sofort;vergisst man|bleibt für immer;ungeschickt|elegant;Vergangenheit|Zukunft`.split(/[;\n]/).map((l) => l.split('|'));

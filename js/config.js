@@ -2,7 +2,7 @@
 
 // Bei Änderungen am Nachrichtenformat oder an Spielregeln erhöhen. Haben beide
 // Handys verschiedene Versionen, erscheint ein Hinweis zum Neuladen.
-export const VERSION = 3;
+export const VERSION = 4;
 
 // Öffentliche Vermittlungsdienste (MQTT über WebSocket). Alle werden gleichzeitig
 // genutzt; einer reicht zum Spielen. Neue Adressen auch in index.html (CSP) eintragen.

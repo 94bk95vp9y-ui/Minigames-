@@ -15,7 +15,7 @@ function slow(from, to) {
   const lag = (a, b) => { let due = 0; a.on('data', (d) => { due = Math.max(due, Date.now() + 40 + Math.random() * 120); setTimeout(() => b.writable && b.write(d), due - Date.now()); }); a.on('close', () => setTimeout(() => b.destroy(), 200)); a.on('error', () => {}); };
   return new Promise((ok) => net.createServer((c) => { const s = net.connect(to, 'localhost'); lag(c, s); lag(s, c); }).listen(from, ok));
 }
-const OPT = { chess: { time: 3 }, draw: { rounds: 2, time: 50 }, darts: { from: 170 }, quiz: { size: 'short' }, emoji: { rounds: 6 }, hangman: { rounds: 2 }, slf: { rounds: 3 }, bomb: { hearts: 2 }, hunt: { rounds: 1 }, mancala: { seeds: 3 } };
+const OPT = { chess: { time: 3 }, draw: { rounds: 2, time: 50 }, darts: { from: 170 }, quiz: { size: 'short' }, emoji: { rounds: 6 }, hangman: { rounds: 2 }, slf: { rounds: 3 }, bomb: { hearts: 2 }, hunt: { rounds: 1 }, mancala: { seeds: 3 }, puzzle: { size: 24 }, wave: { rounds: 4 }, talk: { cards: 6 }, bluff: { hearts: 3 }, monster: { time: 45 }, fruit: { time: 2 } };
 const same = (v) => JSON.stringify(v, (k, x) => (k === 'left' && typeof x === 'number' ? 0 : x)); // laufende Uhr ausgenommen
 await web(PORT); await load();
 const phones = [await chromium.launch(), await chromium.launch()];
@@ -46,11 +46,11 @@ async function lane(k) {
         }
         await wait(60);
       }
-      const w = h.d.result.winner, text = (p) => (w < 0 ? 'Unentschieden!' : w === p ? 'Du gewinnst!' : `${names[w]} gewinnt!`);
+      const w = h.d.result.winner, text = (p) => (h.d.result.co ? h.d.result.title : w < 0 ? 'Unentschieden!' : w === p ? 'Du gewinnst!' : `${names[w]} gewinnt!`);
       await A.getByRole('heading', { name: text(0), exact: true }).waitFor(); await B.getByRole('heading', { name: text(1), exact: true }).waitFor(); await wait(700);
       const g = await guest(); assert.deepEqual(g.view.score, h.d.score); assert.equal(JSON.stringify(g.view.result), JSON.stringify(h.d.result)); assert.deepEqual(errors, []); assert.ok(checks > 3);
       await B.getByRole('button', { name: 'Zur Lobby' }).tap(); await Promise.all([A, B].map((p) => p.waitForSelector('.lobby')));
-      out.push(true); console.log(`ok   ${id.padEnd(9)} ${String(moves).padStart(3)} Züge, ${String(checks).padStart(4)} Vergleiche, ${((Date.now() - t0) / 1000).toFixed(0)} s, ${w < 0 ? 'unentschieden' : names[w] + ' gewinnt'} (${kinds[0]} erstellt)`);
+      out.push(true); console.log(`ok   ${id.padEnd(9)} ${String(moves).padStart(3)} Züge, ${String(checks).padStart(4)} Vergleiche, ${((Date.now() - t0) / 1000).toFixed(0)} s, ${h.d.result.co ? 'zusammen: ' + h.d.result.title : w < 0 ? 'unentschieden' : names[w] + ' gewinnt'} (${kinds[0]} erstellt)`);
     } catch (e) { out.push(false); console.log(`FAIL ${id}: ${e.message.split('\n').slice(0, 5).join(' | ')} ${errors[0] || ''} ${JSON.stringify(h?.d.game?.s || '').slice(0, 300)}`); await A.evaluate(() => { const s = window.__session; s.act({ t: 'lobby', seq: s.room.d.seq }); }).catch(() => {}); await B.waitForSelector('.lobby').catch(() => {}); }
   }
 }

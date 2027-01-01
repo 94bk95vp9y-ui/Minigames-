@@ -27,11 +27,15 @@ import { sow, pits, store } from './mancala/rules.js';
 import { spot } from './darts/rules.js';
 import { letters } from './hangman/rules.js';
 import { PUZZLES } from './emoji/puzzles.js';
+import { around } from './mines/rules.js';
+import { VALUES, MAX, rank } from './bluff/rules.js';
+import { norm } from './util.js';
+import { part } from './monster/robo.js';
 
 // Ein Zug des Bots; Satzpausen bestätigt er immer.
 export function botMove(id, v, m, s, p) {
   if (v.series?.show) return v.series.ok[p] ? null : { a: { t: '_next' }, ms: 1200 };
-  if (m.set !== (v.series?.n ?? 0)) { const { lv } = m; for (const k of Object.keys(m)) delete m[k]; m.lv = lv ?? 1; m.set = v.series?.n ?? 0; }
+  if (m.set !== (v.series?.n ?? 0)) { const { lv, solo } = m; for (const k of Object.keys(m)) delete m[k]; m.lv = lv ?? 1; m.solo = solo; m.set = v.series?.n ?? 0; }
   return BOTS[id](v, m, s.r || s, p);
 }
 
@@ -290,4 +294,49 @@ export const BOTS = {
     return { a: { t: 'guess', n: v.i, c: R() < [0.5, 0.63, 0.78][m.lv] || !miss.length ? any(open) : any(miss.slice(0, 6)) }, ms: ms(...[[3500, 7000], [2600, 5500], [1800, 4200]][m.lv]) };
   },
   emoji(v, m, s, p) { if (v.phase === 'show') return next(v, p, { n: v.i }); return v.got[p] || v.quit[p] ? null : { a: { t: 'guess', n: v.i, w: PUZZLES[s.q].a }, ms: ms(...[[20000, 56000], [13000, 46000], [7000, 34000]][m.lv]) }; },
+  stack: (v, m, s, p) => climb(v, m, p, [[5, 13], [11, 26], [20, 44]], 1500, 2500),
+  flap: (v, m, s, p) => climb(v, m, p, [[2, 8], [6, 17], [13, 34]], 1380, 1480),
+  fruit: (v, m, s, p) => (v.out[p] ? null : { a: { t: 'n', n: v.num + 3 + int([20, 34, 56][m.lv]), top: Math.min(9, 1 + Math.floor(Math.sqrt(v.num / 26))), k: v.num > 150 && R() < 0.1 ? 1 : 0 }, ms: ms(1700, 3200) }),
+  mines(v, m, s, p) {
+    if (v.turn !== p) return null; const n = v.open.length, shut = (i) => v.open[i] < 0, q = new Map(), sets = [];
+    v.open.forEach((k, i) => { if (k < 1 || k > 8) return; const a = around(i, n), c = a.filter(shut), rest = k - a.filter((j) => v.open[j] > 8).length; if (c.length) sets.push([c, rest]); });
+    if (m.lv) for (const [a, x] of [...sets]) for (const [b, y] of [...sets]) if (a.length < b.length && a.every((i) => b.includes(i))) sets.push([b.filter((i) => !a.includes(i)), y - x]); // Teilmengen vergleichen
+    for (const [c, k] of sets) for (const i of c) { const r = k / c.length, old = q.get(i); q.set(i, old === undefined ? r : old === 0 || r <= 0 ? 0 : Math.max(old, r)); }
+    const all = v.open.map((_, i) => i).filter(shut), dens = v.left / all.length, list = all.map((i) => [(q.get(i) ?? dens) + R() * 0.02, i]).sort((a, b) => b[0] - a[0]), best = list[0], lag = v.points[1 - p] - v.points[p];
+    if (v.may && lag > 2 && best[0] < 0.6) return { a: { i: best[1], radar: true }, ms: ms(1100, 1900) };
+    return { a: { i: R() < [0.4, 0.12, 0][m.lv] ? any(list.slice(0, 12))[1] : best[1] }, ms: ms(900, 1900) };
+  },
+  rps: (v, m, s, p) => (v.phase !== 'pick' || v.mine !== null ? null : { a: { o: int(v.signs), n: v.round }, ms: ms(900, 2600) }),
+  bluff(v, m, s, p) {
+    if (v.turn !== p) return null; const low = v.last === null ? 0 : v.last + 1;
+    if (v.phase === 'roll') return { a: { t: 'roll', n: v.n }, ms: ms(900, 1600) };
+    if (v.phase === 'say') { const t = rank(v.dice), lie = t < low || R() < [0.12, 0.22, 0.3][m.lv]; return { a: { t: 'say', n: v.n, v: lie ? Math.min(MAX, Math.max(low, t) + int(R() < 0.25 ? 6 : 3)) : t }, ms: ms(1600, 3200) }; }
+    let n = 0; for (let k = v.claim; k <= MAX; k++) n += VALUES[k] % 11 ? 2 : 1; const real = n / 36; // So wahrscheinlich ist dieser Wert oder ein höherer
+    return { a: { t: v.claim === MAX ? (R() < 0.75 ? 'doubt' : 'trust') : R() < (m.lv ? Math.max(0.04, Math.min(0.92, 1 - real * (m.lv > 1 ? 1.7 : 1.5))) : 0.4) ? 'doubt' : 'trust', n: v.n }, ms: ms(1500, 3000) };
+  },
+  canvas: (v, m, s, p) => (v.ok[p] ? null : v.ok[1 - p] ? { a: { t: 'ok' }, ms: 1200 } : m.solo ? null : { a: { t: 'ok' }, ms: 4000 }),
+  puzzle(v, m, s, p) { if (v.end) return null; const i = m.hold >= 0 && v.at[m.hold] !== m.hold && R() < 0.8 ? m.hold : any(v.at.map((_, k) => k).filter((k) => v.at[k] !== k)); m.hold = i; return { a: { t: 'swap', a: i, b: v.at.indexOf(i) }, ms: ms(...[[5000, 9000], [3000, 6000], [1700, 3600]][m.lv]), before: () => { m.hold = -1; } }; },
+  meld(v, m, s, p) {
+    if (v.phase !== 'write' || v.mine !== null || (p && s.w[0] === null)) return null; // Robo wartet, bis der andere geschrieben hat
+    const used = v.log.flat().map(norm), free = TIERS[0].filter((w) => !used.includes(norm(w)) && w.length < 13); return { a: { t: 'write', n: v.i, w: p && R() < v.i * [0.07, 0.11, 0.17][m.lv] ? s.w[0] : any(free) }, ms: ms(1200, 2800) };
+  },
+  wave(v, m, s, p) {
+    if (v.phase === 'show') return next(v, p, { n: v.i }); const give = v.giver === p, [a, b] = v.scale, g = v.goal;
+    if (v.phase === 'clue') return give ? { a: { t: 'clue', n: v.i, w: g < 15 ? `Ganz klar: ${a}` : g < 33 ? `Eher ${a}` : g < 45 ? 'Kurz vor der Mitte' : g < 56 ? 'Genau die Mitte' : g < 68 ? 'Knapp über der Mitte' : g < 86 ? `Eher ${b}` : `Ganz klar: ${b}` }, ms: ms(2200, 4200) } : null;
+    if (give) return null; m.dial = Math.max(0, Math.min(100, Math.round(s.goal + (R() + R() - 1) * [34, 21, 11][m.lv]))); return { a: { t: 'set', n: v.i, v: m.dial }, ms: 3300 };
+  },
+  touch: (v, m) => (m.solo ? null : { a: { t: 'done', n: v.i }, ms: 6500 }),
+  monster: (v, m, s, p) => (v.phase === 'show' ? next(v, p) : v.done[p] ? null : { a: { t: 'part', n: v.i, d: part(v.i, v.peek) }, ms: ms(9000, 16000) }),
+  swipe: (v) => (v.n >= v.list.length ? null : { a: { t: 'swipe', i: v.n, yes: R() < 0.55 }, ms: ms(900, 2400) }),
+  talk(v, m, s, p) { if (!m.solo) return v.starts === p ? { a: { t: 'next', n: v.i }, ms: 3000 } : null; if (m.c === v.q) return null; m.c = v.q; return R() < 0.45 ? { a: { t: 'love', n: v.i }, ms: ms(2500, 6000) } : null; },
+  story: (v, m, s, p) => (v.phase === 'read' ? next(v, p) : v.mine !== null ? null : { a: { t: 'write', n: v.i, w: any(TALES[v.i]) }, ms: ms(2200, 5200) }),
+  wheel: (v, m, s, p) => (m.solo || p || v.phase === 'spin' ? null : { a: { t: v.n < 2 ? 'spin' : 'end' }, ms: 1500 }),
 };
+// Hochstapler und Flattermann: Robo schafft eine zufällige Höhe, dann ist Schluss.
+function climb(v, m, p, goals, lo, hi) { if (v.out[p]) return null; m.goal ??= goals[m.lv][0] + int(goals[m.lv][1] - goals[m.lv][0]); return { a: v.num >= m.goal ? { t: 'out', n: v.num } : { t: 'n', n: v.num + 1 }, ms: ms(lo, hi) + (v.num ? 0 : 900) }; }
+const TALES = [
+  ['ein schüchterner Staubsauger', 'die Nachbarin mit dem Dudelsack', 'ein Pirat ohne Schiff', 'der letzte Dinosaurier', 'ein sehr höflicher Einbrecher', 'Omas Wellensittich'], ['einen Steuerberater im Bademantel', 'zwei streitende Gartenzwerge', 'eine singende Kartoffel', 'den Weltmeister im Schlafen', 'ein Gespenst mit Höhenangst', 'die halbe Feuerwehr'],
+  ['in einer Telefonzelle', 'auf dem Mond, gleich links', 'im Aufzug zwischen zwei Stockwerken', 'hinter der Waschmaschine', 'auf einer Hochzeit, zu der niemand eingeladen war', 'im Freibad im Januar'], ['eine Bank ausgeraubt, aber nur die Kugelschreiber', 'Tango getanzt, bis die Polizei kam', 'einen Turm aus Toastbrot gebaut', 'ein Geheimnis vergraben und die Stelle vergessen', 'das Meer gebügelt', 'Karaoke gegen einen Hirsch verloren'],
+  ['Das war gestern noch lebendig!', 'Ich habe Gummistiefel für alle dabei.', 'Niemand verlässt diesen Raum ohne Kuchen.', 'Wer hat an der Uhr gedreht?', 'Ich bin eigentlich nur wegen der Häppchen hier.', 'Mein Arzt hat mir das verboten.'], ['Frag meinen Hamster.', 'Nur, wenn du zuerst springst.', 'Das sagen sie alle.', 'Dafür ist es jetzt zu spät.', 'Mit Senf geht alles.', 'Ich dachte, das sei dein Koffer.'],
+  ['Seitdem ist Dienstag ein Feiertag', 'Sie heirateten und bekamen drei Toaster', 'Bis heute sucht man nach dem Fahrrad', 'Am Ende war es nur ein Traum, aber der Hut blieb', 'Der Film dazu kommt im Herbst', 'Und alle mussten nachsitzen'],
+];

@@ -57,6 +57,21 @@ const BOTS = {
   darts: (v, r) => ({ x: r() * 360 - 180, y: r() * 360 - 180 }),
   hangman: (v, r) => (v.phase === 'write' ? { t: 'write', n: v.i, w: ['Soße', 'Ab in den Süden', 'x', 'E-Mail'][pick(r, 4)] } : v.phase === 'show' ? { t: 'next', n: v.i } : { t: 'guess', n: v.i, c: 'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜß'[pick(r, 30)] }),
   emoji: (v, r) => (v.phase === 'show' ? { t: 'next', n: v.i } : r() < 0.96 ? { t: 'guess', n: v.i, w: 'quark' } : r() < 0.2 ? { t: 'quit', n: v.i } : { t: 'guess', n: v.i, w: PUZZLES.find((q) => q.e === v.e).a }),
+  ...Object.fromEntries(['stack', 'flap'].map((k) => [k, (v, r) => ({ t: r() < 0.9 ? 'n' : 'out', n: v.num + (r() < 0.9 ? 1 : 0) })])),
+  fruit: (v, r) => (r() < 0.95 ? { t: 'n', n: v.num + 1 + pick(r, 40), top: pick(r, 11), k: pick(r, 3) } : r() < 0.2 ? { t: 'out', n: v.num } : { t: 'n', n: -1 }),
+  mines: (v, r) => ({ i: pick(r, v.open.length), radar: r() < 0.1 || undefined }),
+  rps: (v, r) => ({ o: pick(r, 5), n: v.round }),
+  bluff: (v, r) => (v.phase === 'roll' ? { t: 'roll', n: v.n } : v.phase === 'say' ? { t: 'say', n: v.n, v: pick(r, 21) } : { t: r() < 0.5 ? 'doubt' : 'trust', n: v.n }),
+  canvas: (v, r) => ({ t: r() < 0.5 ? 'ok' : 'theme' }),
+  puzzle: (v, r) => { const a = v.at.findIndex((k, i) => k !== i); return r() < 0.3 ? { t: 'swap', a: pick(r, v.n), b: pick(r, v.n) } : { t: 'swap', a, b: v.at.indexOf(a) }; },
+  meld: (v, r) => ({ t: 'write', n: v.i, w: DRAW_WORDS[pick(r, r() < 0.3 ? 12 : DRAW_WORDS.length)] }),
+  wave: (v, r) => (v.phase === 'show' ? { t: 'next', n: v.i } : v.phase === 'dial' ? { t: 'set', n: v.i, v: pick(r, 101) } : r() < 0.1 ? { t: 'swap', n: v.i } : { t: 'clue', n: v.i, w: 'Badewasser' }),
+  touch: (v, r) => ({ t: r() < 0.1 ? 'done' : 'x', n: v.i }),
+  monster: (v, r) => (v.phase === 'show' ? { t: 'next' } : { t: 'part', n: v.i, d: r() < 0.2 ? '' : r() < 0.2 ? 'kaputt' : '110a0a1e1o.f5b48c' }),
+  swipe: (v, r) => ({ t: 'swipe', i: v.n, yes: r() < 0.5 }),
+  talk: (v, r) => ({ t: r() < 0.5 ? 'next' : r() < 0.5 ? 'love' : 'swap', n: v.i }),
+  story: (v, r) => (v.phase === 'read' ? { t: 'next' } : { t: 'write', n: v.i, w: r() < 0.1 ? 'x' : 'ein Papagei' }),
+  wheel: (v, r) => { const x = r(); return x < 0.1 ? { t: 'end' } : x < 0.5 ? { t: 'spin' } : x < 0.8 ? { t: 'add', w: 'Neu' } : { t: 'del', i: 0, w: v.list[0] }; },
 };
 const HEAVY = { checkers: 25, mill: 25, darts: 15, pool: 12, chess: 12, hunt: 12, golf: 25 };
 const move = (id, v, r) => (v.series?.show ? { t: '_next' } : BOTS[id](v, r));
@@ -85,7 +100,7 @@ for (const id of Object.keys(GAMES).filter((k) => !only || only.includes(k))) {
       assert.ok([-1, 0, 1].includes(x.d.result.winner));
       wins[x.d.result.winner + 1]++;
       x.view(0); x.view(1);
-      const R = x.d.result; assert.ok(R.text); for (const w of R.rows || []) { assert.equal(w.length, 3); assert.ok(w.every((k) => k !== undefined && k !== null && !Number.isNaN(k)), w.join()); }
+      const R = x.d.result; assert.ok(R.text); if (R.co) { assert.equal(R.winner, -1); assert.ok(R.title && R.head.length); } for (const w of R.rows || []) { assert.equal(w.length, R.co ? 2 : 3); assert.ok(w.every((k) => k !== undefined && k !== null && !Number.isNaN(k)), w.join()); }
       if (game % 3 === 2) { x.act(0, { t: 'lobby', seq: x.d.seq }, now); x.act(1, { t: 'propose', g: id, o: someOptions(id, r) }, now); assert.ok(x.act(0, { t: 'accept', g: id }, now)); continue; }
       x.act(0, { t: 'again', seq: x.d.seq }, now);
       assert.equal(x.d.phase, 'result', 'Revanche braucht beide');

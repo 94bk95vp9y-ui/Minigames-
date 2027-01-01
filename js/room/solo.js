@@ -4,6 +4,7 @@ import { Room } from './room.js';
 import { botMove } from '../games/bots.js';
 import { store } from './store.js';
 import { SKETCHES } from '../games/draw/sketches.js';
+import { LIVE } from '../games/live.js';
 
 // Ändert sich einer dieser Werte, überlegt der Bot neu.
 const KEYS = ['phase', 'step', 'i', 'round', 'turn', 'open', 'drew', 'ok', 'hits', 'n', 'stack', 'num'];
@@ -26,6 +27,7 @@ export class SoloSession {
   start() {
     this.last = Date.now();
     this.clock = setInterval(() => { const now = Date.now(), dt = now - this.last; this.last = now; if (this.room.tick(now, dt, document.hidden)) this.#changed(); }, 200);
+    this.live = setInterval(() => { const d = this.room.d, l = d.phase === 'game' && !document.hidden && this.memo && LIVE[d.game.id]; if (l) l.step(d.game, this.memo, Date.now(), (x) => this.on.fx({ g: d.seq, d: x })); }, 70);
     this.on.link(this.link());
     this.on.view(this.room.view(0));
   }
@@ -33,7 +35,7 @@ export class SoloSession {
   link() { return { self: 'online', peer: 'online', ago: 0 }; }
   reconnect() {}
   act(a) { if (this.room.act(0, a)) this.#changed(); }
-  leave() { this.closed = true; clearInterval(this.clock); clearInterval(this.pen); clearTimeout(this.timer); }
+  leave() { this.closed = true; clearInterval(this.clock); clearInterval(this.pen); clearInterval(this.live); clearTimeout(this.timer); }
 
   #changed() {
     if (this.closed) return;
@@ -47,7 +49,7 @@ export class SoloSession {
     if (d.phase === 'lobby') return d.proposal?.by === 0 ? { key: 'p' + d.proposal.g, ms: 900, a: { t: 'accept', g: d.proposal.g } } : null;
     if (d.phase === 'result') return d.again[0] ? { key: 'again', ms: 900, a: { t: 'again', seq: d.seq } } : null;
     if (this.seq !== d.seq) { this.seq = d.seq; this.memo = {}; }
-    this.memo.lv = this.level;
+    this.memo.lv = this.level; this.memo.solo = true;
     const v = this.room.view(1).game.v, m = botMove(d.game.id, v, this.memo, d.game.s, 1);
     return m && { key: JSON.stringify([d.seq, ...KEYS.map((k) => v[k]), v.series?.n, v.series?.ok]), ms: m.ms, before: m.before, a: { t: 'game', seq: d.seq, a: m.a } };
   }
@@ -90,6 +92,7 @@ export class SoloSession {
   }
 
   fx(m) { // fehlende Schritte nachliefern
+    const d = this.room.d; if (m.d && d.phase === 'game' && this.memo) LIVE[d.game.id]?.fx?.(m.d, this.memo, (x) => this.on.fx({ g: d.seq, d: x }));
     if (m.d?.need >= 0 && m.d.k === this.drawing) this.on.fx({ g: m.g, d: { k: m.d.k, f: m.d.need, o: this.ops.slice(m.d.need) } });
     if (typeof m.c === 'string') { clearTimeout(this.reply); this.reply = setTimeout(() => { if (!this.closed) this.on.fx({ c: SAYS[this.said++ % SAYS.length] }); }, 1500 + Math.random() * 900); } // damit man auch eine ankommende Nachricht sieht
     if (m.e) setTimeout(() => { if (!this.closed) this.on.fx({ e: ['😂', '😜', '🔥', '👏'][Math.floor(Math.random() * 4)] }); }, 900);

@@ -6,8 +6,10 @@ export const I = {
   bucket: ui('<path d="m5 11 7-7 8 8-7.500 7.500a2 2 0 0 1-2.800 0L5 14.800a2.700 2.700 0 0 1 0-3.800zM4.500 12.500h15M21 16c1.200 1.800 1.200 3.500 0 3.500s-1.200-1.700 0-3.500zM9 7 6.500 4.500"/>'), smile: ui('<circle cx="12" cy="12" r="9"/><path d="M8.500 14.500a4.500 4.500 0 0 0 7 0M9 9.500v.01M15 9.500v.01"/>'),
   share: ui('<path d="M12 15V3.500M8 7l4-4 4 4M6 11H5v9.500h14V11h-1"/>'), copy: ui('<rect x="9" y="9" width="11" height="11" rx="2.500"/><path d="M5 15H4V4h11v1"/>'),
   sound: ui('<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'), mute: ui('<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>'),
-  dice: ui('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9v.01M15 15v.01M15 9v.01M9 15v.01"/>'), undo: ui('<path d="M8 5 4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11H9"/>'),
+  dice: ui('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9v.01M15 15v.01M15 9v.01M9 15v.01" stroke-linecap="round"/>'), undo: ui('<path d="M8 5 4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11H9"/>'),
   trash: ui('<path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/>'), eraser: ui('<path d="M9 20h11M5 15.500 14.500 6 20 11.500 11.500 20H9z"/>'), back: ui('<path d="M15 5l-7 7 7 7"/>'),
+  check: ui('<path d="M4 12.500 9.500 18 20 6.500"/>'),
+  scan: ui('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.500"/><path d="M12 1.500v4M12 18.500v4M1.500 12h4M18.500 12h4"/>'),
   go: ui('<path d="M3 12h17M13 5l7 7-7 7"/>'),
   del: ui('<path d="M9 5h12v14H9l-6-7zM12.500 9.500l5 5M17.500 9.500l-5 5"/>'),
 };

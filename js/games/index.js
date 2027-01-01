@@ -28,8 +28,56 @@ import mill from './mill/view.js';
 import mancala from './mancala/view.js';
 import hangman from './hangman/view.js';
 import emoji from './emoji/view.js';
+import stack from './stack/view.js';
+import flap from './flap/view.js';
+import fruit from './fruit/view.js';
+import mines from './mines/view.js';
+import rps from './rps/view.js';
+import bluff from './bluff/view.js';
+import canvas from './canvas/view.js';
+import puzzle from './puzzle/view.js';
+import meld from './meld/view.js';
+import wave from './wave/view.js';
+import touch from './touch/view.js';
+import monster from './monster/view.js';
+import swipe from './swipe/view.js';
+import talk from './talk/view.js';
+import story from './story/view.js';
+import wheel from './wheel/view.js';
 
 export const META = {
+  stack: { calm: true, name: 'Hochstapler', tagline: 'Ein Tipp, eine Etage', cat: 'action', neu: true, mount: stack, best: ['Höchster Turm', 'Etagen'],
+    rules: ['Ihr baut gleichzeitig. Tippe genau dann, wenn die Etage über dem Turm schwebt.', 'Was übersteht, bricht ab, und der Turm wird schmaler.', 'Perfekt getroffen: nichts geht verloren. Ab drei Perfekten in Folge wird er wieder breiter.', 'Die Linie zeigt, wie hoch der andere ist. Der höhere Turm gewinnt.'] },
+  flap: { calm: true, name: 'Flattermann', tagline: 'Tippen, flattern, fluchen', cat: 'action', neu: true, mount: flap, best: ['Rekord', 'Tore'],
+    rules: ['Jeder Tipp ist ein Flügelschlag. Flieg durch die Lücken.', 'Ihr habt dieselbe Strecke und seht einander als blassen Vogel.', 'Mit der Zeit wird es schneller und enger.', 'Wer weiter kommt, gewinnt.'] },
+  fruit: { calm: true, name: 'Obstsalat', tagline: 'Gleiches Obst wird größer', cat: 'action', neu: true, mount: fruit, best: ['Rekord', 'Punkte'],
+    rules: ['Ziehe hin und her und lass los: Das Obst fällt.', 'Zwei gleiche Früchte verschmelzen zur nächstgrößeren. Ganz am Ende wartet die Melone.', 'Ab einem Apfel bekommt der andere einen Stein in die Kiste. Verschmelzen in der Nähe räumt Steine weg.', 'Die meisten Punkte gewinnen. Bleibt Obst über der Linie liegen, ist deine Kiste zu.'] },
+  mines: { name: 'Minensucher', tagline: 'Diesmal willst du sie finden', cat: 'brett', neu: true, mount: mines, best: ['Längste Serie', 'Minen'],
+    rules: ['Zahlen verraten, wie viele Minen direkt daneben liegen, auch schräg.', 'Du willst die Minen finden: Ein Treffer gehört dir und du bist nochmal dran.', 'Daneben? Dann ist der andere dran, und er sieht deine Zahl auch.', 'Wer hinten liegt, darf einmal das Radar nutzen: Es deckt 3 × 3 Felder auf.'] },
+  rps: { name: 'Schnick Schnack Schnuck', tagline: 'Wer macht den Abwasch?', cat: 'gluck', neu: true, mount: rps, best: ['Längste Serie', 'Siege'],
+    rules: ['Wählt gleichzeitig ein Zeichen. Aufgedeckt wird erst, wenn beide fertig sind.', 'Schere schlägt Papier, Papier schlägt Stein, Stein schlägt Schere.', 'Mit Brunnen: Schere und Stein fallen hinein, Papier deckt ihn zu.', 'Stellt einen Einsatz ein, dann geht es um etwas.'] },
+  bluff: { name: 'Mäxchen', tagline: 'Würfeln und schamlos lügen', cat: 'gluck', neu: true, mount: bluff, best: ['Lügen ertappt', ''],
+    rules: ['Würfle verdeckt und sag einen Wert an, der höher ist als der letzte. Lügen ist erlaubt.', 'Der größere Würfel zählt zuerst: 6 und 4 sind 64. Darüber liegen die Pasche, ganz oben Mäxchen: 2 und 1.', 'Glaubt dir der andere, muss er dich überbieten. Ruft er „Lüge!“, wird aufgedeckt.', 'Wer falsch liegt, verliert ein Herz. Ein echtes Mäxchen anzuzweifeln kostet zwei.'] },
+  canvas: { name: 'Leinwand', tagline: 'Zusammen auf einem Blatt malen', cat: 'zusammen', co: true, neu: true, mount: canvas,
+    rules: ['Ihr malt gleichzeitig auf demselben Blatt und seht jeden Strich sofort.', 'Oben steht eine Idee. Der Würfel bringt eine neue, oder ihr ignoriert sie.', 'Rückgängig nimmt immer nur deinen eigenen letzten Strich zurück.', 'Am Ende könnt ihr das Bild auf dem Handy sichern.'] },
+  puzzle: { name: 'Puzzle', tagline: 'Vier Hände, ein Bild', cat: 'zusammen', co: true, neu: true, mount: puzzle,
+    rules: ['Das Bild ist durcheinander. Tippe zwei Teile an oder zieh eins auf das andere: Sie tauschen die Plätze.', 'Was richtig liegt, rastet ein und blitzt auf.', 'Ihr puzzelt gleichzeitig. Ein farbiger Rahmen zeigt, welches Teil der andere gerade hat.'] },
+  meld: { name: 'Ein Gedanke', tagline: 'Trefft euch beim selben Wort', cat: 'zusammen', co: true, neu: true, mount: meld, best: ['Schnellster Gedanke', 'Runden', true],
+    rules: ['Schreibt beide irgendein Wort. Dann wird aufgedeckt.', 'Jetzt sucht jeder das Wort, das genau dazwischen liegt. Zum Beispiel Strand und Eis: Sommer?', 'Das macht ihr so lange, bis beide dasselbe schreiben.', 'Kein Wort zweimal. Nicht absprechen!'] },
+  wave: { name: 'Wellenlänge', tagline: 'Wo genau auf der Skala?', cat: 'zusammen', co: true, neu: true, mount: wave, best: ['Bester Wert', '%'],
+    rules: ['Einer sieht auf der Skala einen geheimen Zielbereich, etwa zwischen kalt und heiß.', 'Er gibt einen Hinweis, der genau dorthin passt: „Badewasser“.', 'Der andere dreht den Zeiger und legt sich fest. Je näher, desto mehr Punkte für euch beide.'] },
+  touch: { name: 'Fingerspitzen', tagline: 'Findet euch auf dem Glas', cat: 'zusammen', co: true, neu: true, mount: touch, best: ['Schnellste Zeit', 'Sekunden', true],
+    rules: ['Legt beide einen Finger auf. Ihr seht den Finger des anderen live.', 'Haltet beide gleichzeitig euren Kreis, dann füllt sich der Balken.', 'Mal bewegt ihr euch zusammen, mal gespiegelt, mal sieht nur einer das Ziel.', 'Sieben Aufgaben, am Ende malt ihr ein Herz.'] },
+  monster: { name: 'Faltmonster', tagline: 'Kopf, Bauch, Beine, Überraschung', cat: 'zusammen', co: true, neu: true, mount: monster,
+    rules: ['Jeder malt einen Kopf und knickt das Blatt um. Dann tauscht ihr.', 'Ihr malt am Blatt des anderen weiter und seht nur ein paar Striche vom Hals.', 'Nach Kopf, Bauch und Beinen wird aufgeklappt: zwei Monster, von euch beiden.'] },
+  swipe: { name: 'Was machen wir?', tagline: 'Beide wischen, Treffer zählt', cat: 'zusammen', co: true, neu: true, mount: swipe,
+    rules: ['Wisch nach rechts, wenn du Lust hast, sonst nach links.', 'Der andere sieht nur, was ihr beide mögt. Alles andere bleibt geheim.', 'Am Ende zieht das Los eine Idee aus euren Treffern.'] },
+  talk: { name: 'Redestoff', tagline: 'Fragen für lange Abende', cat: 'zusammen', co: true, neu: true, mount: talk,
+    rules: ['Ihr seht beide dieselbe Karte. Wer oben steht, fängt an zu erzählen.', 'Am schönsten am Telefon oder nebeneinander.', 'Gefällt dir eine Frage, gib ihr ein Herz. Passt sie nicht, nehmt eine andere.'] },
+  story: { name: 'Faltgeschichte', tagline: 'Blind geschrieben, laut gelacht', cat: 'zusammen', co: true, neu: true, mount: story,
+    rules: ['Beantwortet sieben kurze Fragen: Wer? Wo? Was ist passiert?', 'Ihr schreibt abwechselnd an zwei Geschichten und seht nicht, was schon dasteht.', 'Am Ende lest ihr euch beide vor. Je absurder, desto besser.'] },
+  wheel: { name: 'Glücksrad', tagline: 'Lasst das Rad entscheiden', cat: 'zusammen', co: true, neu: true, mount: wheel,
+    rules: ['Sucht ein Rad aus und schreibt eigene Vorschläge drauf.', 'Dann drehen. Ihr seht beide dasselbe Rad und dasselbe Ergebnis.', 'Was das Rad sagt, gilt. Theoretisch.'] },
   bomb: { name: 'Wortbombe', tagline: 'Schnell ein Wort, sonst knallt es!', cat: 'worte', mount: bomb, best: ['Längstes Wort', 'Buchstaben'],
     rules: ['Auf der Bombe stehen Buchstaben. Nenne ein Wort, das so anfängt, dann ist der andere dran.', 'Jedes Wort zählt nur einmal. Bloße andere Endungen wie KATZE und KATZEN gelten als gleich.', 'Fällt dir nichts ein, explodiert die Bombe und du verlierst ein Herz.', 'Erst ein Buchstabe, dann zwei, dann drei, und die Zündschnur wird immer kürzer.', 'Ab 10 Buchstaben klaut dein Wort dem anderen 2 Sekunden.'] },
   emoji: { name: 'Emoji-Rätsel', tagline: 'Was soll das heißen?', cat: 'worte', mount: emoji, best: ['Rekord', 'Punkte'],
@@ -84,5 +132,5 @@ export const META = {
     rules: ['Decke zwei Karten auf. Gleich? Dann gehört dir das Paar und du bist nochmal dran.', 'Wer die meisten Paare hat, gewinnt.', 'Wirbelwind: Nach jedem dritten Fehlversuch tauschen zwei Karten den Platz.'] },
 };
 for (const [id, m] of Object.entries(META)) m.options = GAMES[id].options || {};
-export const CATS = { action: 'Action', brett: 'Strategie', worte: 'Köpfchen', gluck: 'Glück' };
+export const CATS = { action: 'Action', brett: 'Strategie', worte: 'Köpfchen', gluck: 'Glück', zusammen: 'Zusammen' };
 export const LIST = Object.keys(CATS).flatMap((c) => Object.keys(META).filter((id) => META[id].cat === c));

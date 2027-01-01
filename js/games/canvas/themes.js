@@ -1,0 +1,6 @@
+// Ideen fürs gemeinsame Bild
+export const THEMES = `Euer Traumhaus;Ein Picknick, bei dem alles schiefgeht;Ein Tier, das es noch nicht gibt;Die Stadt der Zukunft;Euer perfekter Urlaubstag;Ein Aquarium voller seltsamer Fische;Ein Zimmer unter Wasser;Eine Geburtstagstorte für einen Riesen
+Ein Garten auf dem Mond;Ihr beide als Superhelden;Das Wetter von heute, aber übertrieben;Ein Zoo für Gemüse;Das Cover eures Albums;Eine Schatzkarte zu euch nach Hause;Ein Baumhaus mit allem Drum und Dran;Der seltsamste Eisbecher der Welt
+Ein Dorf auf dem Rücken einer Schildkröte;Ein Konzert nur für Katzen;Euer Familienwappen;Ein Café im Weltall;Der Blick aus eurem Traumfenster;Ein Drache mit Erkältung;Ein Strand bei Sonnenuntergang;Ein Roboter, der frühstückt
+Eine Achterbahn durch die Küche;Ein Wald bei Nacht;Ein Schneemann im Sommerurlaub;Der erste Tag, an dem ihr euch getroffen habt;Eine Insel für genau zwei;Ein Monster unter dem Bett, das nett ist;Ein Blumenstrauß, der nie verwelkt;Ein Flugzeug aus Essen
+Einfach drauflos, ohne Plan;Abwechselnd je ein Strich;Nur Kreise;Ein Gesicht, jeder eine Hälfte;Ein Spiegelbild: einer malt vor, einer malt nach;Alles, was rot ist;Ein Muster ohne Lücken;Ein Brief ohne Wörter`.split(/[;\n]/);
