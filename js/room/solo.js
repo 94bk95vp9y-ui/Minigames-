@@ -1,6 +1,7 @@
 // Übungsmodus: dieselbe Raumlogik wie online, aber ohne Netz und mit einem Bot als Gast.
 // Bietet der Oberfläche dieselben Methoden wie die Sitzungen in session.js.
 import { Room } from './room.js';
+import { Chat } from './chat.js';
 import { botMove } from '../games/bots.js';
 import { store } from './store.js';
 import { SKETCHES } from '../games/draw/sketches.js';
@@ -13,6 +14,7 @@ const SAYS = ['Piep. Nachricht angekommen!', 'So sieht es aus, wenn dir jemand s
 
 export class SoloSession {
   solo = true;
+  chat = new Chat(0);
   said = 0;
   code = 'SOLO';
 
@@ -92,10 +94,15 @@ export class SoloSession {
     }, 75);
   }
 
+  // Robo antwortet kurz, damit man den Chat auch allein ausprobieren kann: auf Reaktionen mit einer Reaktion, sonst mit einem Satz.
+  say(text) {
+    const m = this.chat.add(text); if (!m) return;
+    this.on.chat([]); clearTimeout(this.reply); const face = /^\p{Extended_Pictographic}/u.test(m.c), later = (f, ms) => { this.reply = setTimeout(() => this.closed || f(), ms); };
+    const answer = () => { const r = { id: 'r' + this.said, p: 1, t: Date.now() + 1, c: face ? ['😂', '😜', '🔥', '👏'][this.said % 4] : SAYS[this.said % SAYS.length] }; this.said++; this.on.chat(this.chat.merge([r])); };
+    later(() => { this.chat.synced = true; this.on.chat([]); if (face) { later(answer, 700); return; } later(() => { this.on.fx({ ty: 1 }); later(answer, 1700); }, 700); }, 350);
+  }
   fx(m) { // fehlende Schritte nachliefern
     const d = this.room.d; if (m.d && d.phase === 'game' && this.memo) LIVE[d.game.id]?.fx?.(m.d, this.memo, (x) => this.on.fx({ g: d.seq, d: x }));
     if (m.d?.need >= 0 && m.d.k === this.drawing) this.on.fx({ g: m.g, d: { k: m.d.k, f: m.d.need, o: this.ops.slice(m.d.need) } });
-    if (typeof m.c === 'string') { clearTimeout(this.reply); this.reply = setTimeout(() => { if (!this.closed) this.on.fx({ c: SAYS[this.said++ % SAYS.length] }); }, 1500 + Math.random() * 900); } // damit man auch eine ankommende Nachricht sieht
-    if (m.e) setTimeout(() => { if (!this.closed) this.on.fx({ e: ['😂', '😜', '🔥', '👏'][Math.floor(Math.random() * 4)] }); }, 900);
   }
 }

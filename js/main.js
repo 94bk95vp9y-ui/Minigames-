@@ -13,6 +13,7 @@ import { wakeStages } from './ui/kit.js';
 import { optionText, cleanOptions } from './games/util.js';
 import { gameStats, record } from './room/profile.js';
 import { burst, party, pop, shake, bump, step, snap, hit, roll } from './ui/juice.js';
+import { createChat } from './ui/chat.js';
 import { plan } from './ui/evening.js';
 import { worth } from './room/cup.js';
 import { betLine } from './games/rps/rules.js';
@@ -80,7 +81,7 @@ function settings() {
   const close = () => { tuning = false; if (session) render(); else sheet(null); };
   const row = (name, text, on, set) => { const b = h('button.switch', { role: 'switch', 'aria-checked': String(on), onclick: () => { on = !on; b.setAttribute('aria-checked', String(on)); set(on); play('tap'); } }, h('div', h('b', name), h('small', text)), h('i')); return b; };
   sheet('settings', () => [h('h2', 'Einstellungen'), row('Ton', 'Töne und Melodien', sound.on, setSound),
-    row('Chat', 'Kurze Nachrichten, werden nicht gespeichert', chatOn, (on) => { chatOn = on; store.set('chat', on); if (!on) document.querySelectorAll('.say').forEach((e) => e.remove()); }),
+    row('Chat', 'Bleibt nur, solange ihr spielt', chatOn, (on) => { chatOn = on; store.set('chat', on); if (session && view) chat.refresh(!!view.players[1]); }),
     h('button.btn.main', { onclick: close }, 'Fertig')], { dismiss: close });
 }
 // Die Buchstaben teilen sich je eine Zeile und drücken sich gegenseitig zur Seite. Antippen schiebt.
@@ -159,7 +160,7 @@ function lobbyDoor(invite = '') {
 function solo() {
   play('tap'); clearHash(); picked = null; lobbyTop = 0;
   view = null; link = null; screen = null;
-  session = new SoloSession(me, { view: onView, link: (l) => { link = l; }, fx: onFx });
+  session = new SoloSession(me, { chat: chat.news, view: onView, link: (l) => { link = l; }, fx: onFx });
   if (location.hostname === 'localhost') window.__session = session;
   session.start(); keepAwake(); render();
 }
@@ -174,7 +175,7 @@ function enter(code, create = false) {
   if (create) { const old = store.get('hosted'); if (old && old !== code) store.del('room:' + old); store.set('hosted', code); }
   store.set('last', { code, with: store.get('last')?.code === code ? store.get('last').with : null });
   view = null; link = null; screen = null;
-  const on = { view: onView, link: (l) => { link = l; render(); }, fx: onFx, problem: onProblem, joined: (n) => { toast(`${n} ist da!`); play('join'); buzz(30); } };
+  const on = { chat: chat.news, view: onView, link: (l) => { link = l; render(); }, fx: onFx, problem: onProblem, joined: (n) => { toast(`${n} ist da!`); play('join'); buzz(30); } };
   session = isHost ? new HostSession(code, me, on) : new GuestSession(code, me, on);
   session.start();
   if (location.hostname === 'localhost') window.__session = session; // für automatische Tests
@@ -182,7 +183,7 @@ function enter(code, create = false) {
   render();
 }
 function leave() {
-  session?.leave(); session = null; view = null; link = null; closeGame();
+  session?.leave(); chat.reset(); session = null; view = null; link = null; closeGame();
   wake?.release?.().catch(() => {}); wake = null;
   clearHash();
   if (!applyUpdate()) title();
@@ -197,7 +198,7 @@ function onProblem(p, older) {
   }
   if (p === 'version' && older) forceUpdate();
   const code = session?.code;
-  session = null; view = null; closeGame();
+  chat.reset(); session = null; view = null; closeGame();
   const T = {
     full: ['Raum ist voll', 'Hier spielen schon zwei. Prüfe den Code oder versuche es gleich nochmal.'],
     version: older ? ['Neue Version', 'Wird gerade geladen. Dauert es länger, tippe auf Neu laden.'] : ['Gleich geht’s los', 'Das andere Handy holt sich gerade die neue Version. Klappt es nicht, ladet dort die Seite neu.'],
@@ -233,7 +234,7 @@ function onView(v) {
   if (!ended && !set) return;
   const ms = old ? Math.max(1900, (game?.inst.wait?.() || 0) + 900) : 0;
   resultAt = Date.now() + ms;
-  setTimeout(render, ms + 20);
+  setTimeout(render, ms + 20); setTimeout(() => session && chat.remind(), ms + 900);
   if (!ended) return;
   const m = v.me, w = v.result.winner, id = v.game.id;
   prize = record(`${v.code}/${session.solo ? session.born : v.epoch}/${v.seq}`, id, m, v.result, { solo: !!session.solo, low: !!META[id].best?.[2] });
@@ -248,7 +249,7 @@ function render() {
   else if (view.phase === 'lobby') renderLobby();
   else if (view.phase === 'cup') renderCup();
   else renderGame();
-  if (session) { renderOffer(); renderSheets(); }
+  if (session) { renderOffer(); renderSheets(); chat.refresh(!!view?.players[1]); }
 }
 
 // Oben steht, wer schon da ist, unten fehlt noch jemand.
@@ -281,7 +282,7 @@ function renderCup() {
   const key = JSON.stringify([view.seq, c, view.players]), act = (x) => session.act({ t: 'cup', seq: view.seq, i: c.i, ...x }); loadView(c.ids[c.i] || 'cup').catch(() => {});
   if (s.key !== key) {
     const first = !s.key, top = s.el.querySelector('.strips')?.scrollTop; s.key = key;
-    fill(s.el, h('div.topline', h('button.round', { 'aria-label': 'Spieleabend beenden', svg: I.close, onclick: askLeave }), talkButton()), s.net = h('div.netline'),
+    fill(s.el, h('div.topline', h('button.round', { 'aria-label': 'Spieleabend beenden', svg: I.close, onclick: askLeave })), s.net = h('div.netline'),
       plan(c, view.me, view.players.map((p) => p.name), first && was === 'game', { ready: () => { play('good'); act({}); }, swap: () => { play('flip'); act({ swap: true }); }, leave: () => session.act({ t: 'lobby', seq: view.seq }) }));
     const list = s.el.querySelector('.strips'), now = list.querySelector('.nextup'); if (now) list.scrollTop = Math.max(0, now.offsetTop - list.offsetTop - 44); else if (top) list.scrollTop = top;
     if (first && was === 'game') { if (c.over) { const w = c.w[view.me] > c.w[1 - view.me]; play(w ? 'win' : 'lose'); if (w) { party(); buzz([30, 50, 30, 50, 120]); } } else play('flip'); }
@@ -330,7 +331,7 @@ function renderLobby() {
     let busy = false;
     wall.addEventListener('scroll', () => { if (busy) return; busy = true; requestAnimationFrame(() => { busy = false; lobbyTop = wall.scrollTop; mark(); }); }, { passive: true });
     requestAnimationFrame(() => { wall.scrollTop = lobbyTop; mark(); });
-    return { head, state, tallies, el: h('section.screen.lobby', h('div.topline', h('button.round', { 'aria-label': 'Raum verlassen', svg: I.close, onclick: askLeave }), h('div.pair', talkButton(), gear())), wall, h('div.offer')) };
+    return { head, state, tallies, el: h('section.screen.lobby', h('div.topline', h('button.round', { 'aria-label': 'Raum verlassen', svg: I.close, onclick: askLeave }), h('div.pair', gear())), wall, h('div.offer')) };
   });
   const m = view.me, o = 1 - m, ok = session.solo || (link?.peer === 'online' && link.self === 'online');
   preload();
@@ -476,7 +477,7 @@ function renderGame() {
     const m = view.me, chips = [m, 1 - m].map((p) => ({ p, num: h('b'), name: h('span'), sets: h('em') }));
     const net = h('div.netline'), status = h('p.status', { 'aria-live': 'polite' }), stage = h('div.stage');
     chips.forEach((c) => { c.el = h('div.chip', { class: pc(c.p) }, c.name, c.sets, c.num); });
-    setScreen('game', () => ({ el: h('section.screen.game.tone', { class: 'g-' + view.game.id, style: tone(view.game.id) }, h('div.bar', h('button.round', { 'aria-label': 'Spiel beenden', svg: I.close, onclick: askLeave }), chips[0].el, chips[1].el, talkButton()), net, status, stage) }));
+    setScreen('game', () => ({ el: h('section.screen.game.tone', { class: 'g-' + view.game.id, style: tone(view.game.id) }, h('div.bar', h('button.round', { 'aria-label': 'Spiel beenden', svg: I.close, onclick: askLeave }), chips[0].el, chips[1].el), net, status, stage) }));
     const api = {
       me: m, names: view.players.map((p) => p.name), code: view.code, seq: view.seq,
       act: (a) => session?.act({ t: 'game', seq: api.seq, a }),
@@ -534,33 +535,17 @@ function score(c, now, won) {
 }
 
 // ---------- Reaktionen und Chat ----------
-// Nachrichten gehen direkt ans andere Handy, poppen kurz auf und sind dann weg. Sie werden nirgends gespeichert.
-const EMOJIS = ['😂', '😍', '😱', '😜', '👏', '🔥', '😭', '💋'];
-let panel = null;
-const hush = () => { panel?.remove(); panel = null; };
-const talkButton = () => h('button.round.talk', { 'aria-label': 'Reaktion oder Nachricht senden', svg: I.chat, onclick: () => { if (panel?.isConnected) hush(); else talk(); } });
-function talk() {
-  const input = h('input.field', { placeholder: 'Kurze Nachricht …', maxLength: 80, autocomplete: 'off', enterkeyhint: 'send', 'aria-label': 'Nachricht' });
-  const send = (e) => {
-    e.preventDefault(); const c = input.value.trim(); if (!c) return;
-    if (link?.peer !== 'online' && link?.peer !== 'shaky') { toast(`${other()} ist gerade nicht da.`); return; }
-    session.fx({ c }); say(c, view.me); input.blur(); hush();
-  };
-  panel = h('div.emojis', EMOJIS.map((e) => h('button', { onclick: () => { react(e, view.me); session.fx({ e }); hush(); } }, e)), chatOn && h('form.write', { onsubmit: send }, input, h('button.btn.main', { type: 'submit', 'aria-label': 'Senden', svg: I.send })));
-  app.append(panel);
-}
-document.addEventListener('pointerdown', (e) => { if (panel && !panel.contains(e.target) && !e.target.closest('.talk')) hush(); });
-function say(text, p) {
-  const box = document.querySelector('.says') || $('float').appendChild(h('div.says')), el = h('div.say', { class: `${pc(p)}${p === view.me ? ' own' : ''}` }, p !== view.me && h('b', view.players[p].name), h('span', text));
-  while (box.children.length > 2) box.firstChild.remove();
-  box.append(el); const ms = p === view.me ? 2000 : Math.min(9000, 3200 + text.length * 70); setTimeout(() => el.classList.add('out'), ms); setTimeout(() => el.remove(), ms + 300);
-}
+const chat = createChat($('chat'), {
+  me: () => view.me, name: other, on: () => chatOn, log: () => session?.chat.log || [], synced: () => session?.chat.synced, there: () => session?.solo || ['online', 'shaky'].includes(link?.peer),
+  place: () => (view?.phase === 'game' || view?.phase === 'cup' ? 'game' : view?.phase === 'result' ? 'end' : 'lobby'),
+  playing: () => view?.phase === 'game',
+  send: (t) => session.say(t), typing: () => session.fx({ ty: 1 }), fly: react, off: () => session.fx({ off: 1 }),
+});
 
 function onFx(d) {
   if (!d || !view) return;
-  if (typeof d.c === 'string') { if (chatOn) { say([...d.c].slice(0, 80).join(''), 1 - view.me); play('join'); buzz([15, 40, 15]); } else session.fx({ off: 1 }); return; }
+  if (d.ty) { if (chatOn) chat.typing(); return; }
   if (d.off) { toast(`${other()} hat den Chat ausgeschaltet.`); return; }
-  if (typeof d.e === 'string') { react([...d.e].slice(0, 3).join(''), 1 - view.me); return; }
   if (game && d.g === game.seq) { game.inst.fx?.(d.d); wakeStages(300); }
 }
 function react(e, p) {

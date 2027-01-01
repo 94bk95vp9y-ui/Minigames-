@@ -47,7 +47,7 @@ export default function mount(root, api) {
       if (!prev || prev.n !== n.n) { cur = ''; live = ''; told = ''; msg.textContent = ''; }
       const boom = prev && n.phase === 'boom' && prev.phase !== 'boom', used = n.phase === 'play';
       for (const l of lives) fill(l.el, h('span', l.p === me ? 'Du' : api.names[l.p]), h('div', Array.from({ length: n.max }, (_, i) => h('i', { class: i < n.hearts[l.p] ? '' : boom && n.lost === l.p && i === n.hearts[l.p] ? 'off crack' : 'off' }, '♥'))));
-      board.className = `barena ${n.phase} ${used ? (n.turn === me ? 'left' : 'right') : ''}`; pre.textContent = n.phase === 'load' ? '…' : n.pre; pre.className = `bpre l${n.pre.length}`;
+      if (!used) board.style.setProperty('--heat', 0); board.className = `barena ${n.phase} ${used ? (n.turn === me ? 'left' : 'right') : ''}`; pre.textContent = n.phase === 'load' ? '…' : n.pre; pre.className = `bpre l${n.pre.length}`;
       if (prev && prev.pre !== n.pre) api.bump(pre, 1.6);
       fill(chain, n.rally > 2 ? `Kette ${n.rally}` : ''); if (prev && n.rally > 2 && n.rally !== prev.rally) api.bump(chain, 1.4);
       const list = n.used.slice(-3).map((w) => h('span', w)); fill(hist, n.phase === 'boom' ? [h('small', 'Möglich war zum Beispiel'), n.tips.map((w) => h('span.tip', w))] : list);

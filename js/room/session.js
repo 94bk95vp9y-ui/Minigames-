@@ -3,12 +3,14 @@
 
 import { Channel } from '../net/channel.js';
 import { Room } from './room.js';
+import { Chat } from './chat.js';
 import { store } from './store.js';
 import { VERSION, PING_MS, SHAKY_MS, OFFLINE_MS } from '../config.js';
 
 class Session {
   constructor(code, me, on) {
     Object.assign(this, { code, me, on });
+    this.toldAt = 0;
     this.peerSeen = 0; this.peerHidden = false; this.peerLeft = false; this.lastLink = '';
     this.ch = new Channel(code, { onMessage: (m) => this.#receive(m), onState: () => { this.ping(); this.checkLink(); } });
   }
@@ -28,7 +30,7 @@ class Session {
     this.checkLink();
   }
 
-  ping() { this.ch.send('ping', { r: this.role, i: this.me.id, h: document.hidden, ...this.pingData() }); }
+  ping() { this.ch.send('ping', { r: this.role, i: this.me.id, h: document.hidden, c: this.chat.mark, ...this.pingData() }); }
 
   link() {
     const age = Date.now() - this.peerSeen;
@@ -58,6 +60,16 @@ class Session {
   reconnect() { this.ch.wake(true); this.ping(); }
   fx(data) { this.ch.send('fx', { r: this.role, i: this.me.id, d: data }); }
 
+  // Chat: eigene Nachricht anhängen und verschicken
+  say(text) { if (!this.chat.add(text)) return; this.#tell(true); this.on.chat([]); }
+  #tell(full) { if (full) this.toldAt = Date.now(); this.ch.send('chat', { r: this.role, i: this.me.id, h: document.hidden, to: this.peerId, c: this.chat.mark, ...(full && { l: this.chat.log }) }); }
+  // Lebenszeichen und Chat-Nachrichten tragen die Prüfzahl des anderen. Passt sie nicht, geht die ganze Liste nochmal raus.
+  hear(m) {
+    const news = m.l ? this.chat.merge(m.l) : [], same = m.c === this.chat.mark, was = this.chat.synced; this.chat.synced = same;
+    if (same ? m.l : Date.now() - this.toldAt > (m.l ? 250 : 1500)) this.#tell(!same);
+    if (m.l || was !== same) this.on.chat(news);
+  }
+
   // Beendet die Sitzung wegen eines Problems und meldet es der Oberfläche.
   stop(problem, older) { this.close(); this.on.problem(problem, older); }
 
@@ -79,6 +91,8 @@ class Session {
 
 export class HostSession extends Session {
   role = 'h';
+  chat = new Chat(0);
+  get peerId() { return this.room?.d.players[1]?.id; }
 
   constructor(code, me, on) {
     super(code, me, on);
@@ -142,6 +156,7 @@ export class HostSession extends Session {
         this.ch.send('no', { r: 'h', i: this.me.id, to: m.i, why: 'full' });
         return;
       }
+      this.chat.clear(); // ein anderes Gerät: Der alte Verlauf geht es nichts an
       d.players[1] = { id: m.i, name: String(m.name || 'Gast').slice(0, 14) };
       d.lastK = { sid: '', k: 0 };
       this.seen(m);
@@ -151,6 +166,7 @@ export class HostSession extends Session {
     }
     if (m.t === 'bye') { this.peerLeft = true; this.checkLink(); return; }
     this.seen(m);
+    if (m.t === 'chat' || (m.t === 'ping' && m.c !== undefined)) this.hear(m);
     if (m.t === 'ping') {
       const name = String(m.name || 'Gast').slice(0, 14);
       if (name !== seat.name) { seat.name = name; this.#changed(); }
@@ -171,6 +187,7 @@ export class HostSession extends Session {
 
 export class GuestSession extends Session {
   role = 'g';
+  chat = new Chat(1);
   rev = 0; epoch = 0; k = 0; pending = []; sentAt = 0;
 
   start() {
@@ -202,6 +219,7 @@ export class GuestSession extends Session {
     }
     if (m.t === 'bye') { this.peerLeft = true; this.checkLink(); return; }
     this.seen(m);
+    if (this.view && (m.t === 'ping' || (m.t === 'chat' && m.to === this.me.id))) this.hear(m);
     if (m.t === 'ping') {
       if (m.v !== VERSION) { this.stop('version', m.v > VERSION); return; }
       if (m.rev !== this.rev || m.ep !== this.epoch) this.ping();

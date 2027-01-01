@@ -1,7 +1,9 @@
 // Spielt jedes Spiel viele Male mit zufälligen Zügen durch die echte Raumlogik.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { Room } from '../js/room/room.js';
+import { Chat, KEEP, LONGEST } from '../js/room/chat.js';
 import { GAMES } from '../js/games/rules.js';
 import { seeded, norm } from '../js/games/util.js';
 import { WORDS, WORDS6 } from '../js/games/word/words.js';
@@ -257,4 +259,30 @@ test('Emoji-Rätsel und Galgenmännchen', () => {
   for (const q of PUZZLES) { assert.ok([...q.a].every((c) => LETTER.test(c) || /[ .-]/.test(c)), q.a); for (const w of [q.a, ...q.alt]) assert.equal(check(q, w), 'yes', w); }
   const q = PUZZLES.find((x) => x.a === 'Regenbogen'); assert.equal(check(q, 'regenbogn'), 'yes'); assert.equal(check(q, 'Regen'), 'near'); assert.equal(check(q, 'Schirm'), 'no');
   assert.deepEqual(letters('Soße'), ['S', 'O', 'E']);
+});
+
+test('Chat: beide Handys kommen immer auf denselben Verlauf', () => {
+  const a = new Chat(0), b = new Chat(1), swap = () => { const x = [...a.log], y = [...b.log]; return [a.merge(y), b.merge(x)]; };
+  assert.equal(a.mark, b.mark); assert.equal(a.add('   '), null);
+  a.add('Hi', 1000); assert.notEqual(a.mark, b.mark); assert.equal(a.synced, false);
+  assert.deepEqual(swap()[1].map((m) => m.c), ['Hi']); assert.equal(a.mark, b.mark); assert.deepEqual(swap(), [[], []], 'nichts kommt doppelt');
+  b.add('Hallo', 10); assert.deepEqual(b.log.map((m) => m.c), ['Hi', 'Hallo'], 'falsch gehende Uhr ändert die Reihenfolge nicht');
+  // Beide schreiben gleichzeitig, mehr als hineinpasst, und die Leitung fällt zwischendurch aus
+  const r = seeded(5); for (let i = 0; i < 300; i++) { (r() < 0.5 ? a : b).add(`n${i}`, 2000 + i * 10 + Math.floor(r() * 400)); if (r() < 0.2) { swap(); assert.equal(a.mark, b.mark); assert.deepEqual(a.log, b.log); assert.ok(a.log.length <= KEEP); } }
+  swap(); // Nach dem Neuladen ist der Verlauf leer und wird geholt. Was vor der eigenen letzten Nachricht kam, gilt als gelesen.
+  a.add('Frage', 1e6); swap(); b.add('Antwort', 1e6 + 50); const c = new Chat(0), news = c.merge(b.log); assert.deepEqual(news.map((m) => m.c), ['Antwort']); assert.equal(c.mark, b.mark);
+  // Kaputte oder fremde Daten richten nichts an
+  const n = c.mark; for (const bad of [null, 'x', [null], [{ id: 1, p: 0, t: 1, c: 'a' }], [{ id: 'q', p: 7, t: 1, c: 'a' }], [{ id: 'q', p: 1, t: 'x', c: 'a' }], [{ id: 'q', p: 1, t: 1, c: ' ' }]]) assert.deepEqual(c.merge(bad), []); assert.equal(c.mark, n);
+  assert.equal([...a.add('😂'.repeat(500)).c].length, LONGEST); a.clear(); assert.equal(a.mark, 0);
+});
+
+// Ein allgemeiner Name wie .splash in base.css trifft auch Spiele, die ihn zufällig benutzen. Nur gewollte Bausteine dürfen geteilt werden.
+test('Gestaltung: kein Spiel erbt aus Versehen Stile der übrigen Seiten', () => {
+  const SHARED = new Set('btn field fit fitbox hint stack scroll who pill dots round how pulse p0 p1 off on main quiet'.split(' ')), css = readFileSync(new URL('../css/base.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, ''), global = new Set(), bad = [];
+  for (const [, sel] of css.matchAll(/([^{}]+)\{/g)) for (const s of sel.split(',')) { const m = s.trim().match(/^\.([\w-]+)(::?[\w-]+(\([^)]*\))?)*$/); if (m && !SHARED.has(m[1])) global.add(m[1]); }
+  assert.ok(global.has('splash') && global.size > 40);
+  for (const g of readdirSync(new URL('../js/games/', import.meta.url))) { let t; try { t = readFileSync(new URL(`../js/games/${g}/view.js`, import.meta.url), 'utf8').replace(/(===|!==|mode =|t:) '[\w-]+'|\[[^\]]*\]\.includes/g, ''); } catch { continue; }
+    const names = [...t.matchAll(/h\('[a-z0-9]*((?:\.[\w-]+)+)'/g)].flatMap((m) => m[1].slice(1).split('.')).concat([...t.matchAll(/(?:class(?:Name)?\s*[:=]|classList\.(?:add|toggle)\(|effect\()([^;\n]{0,160})/g)].flatMap((m) => [...m[1].matchAll(/['`]([^'`]*)['`]/g)].flatMap((q) => q[1].match(/[\w-]+/g) || [])));
+    for (const n of new Set(names)) if (global.has(n)) bad.push(`${g}: .${n}`); }
+  assert.deepEqual(bad, []);
 });

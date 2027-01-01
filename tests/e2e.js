@@ -91,7 +91,7 @@ const PARTS = {
     await x.until('neue Partie', async () => (await x.room()).phase === 'game');
     assert.equal((await x.raw()).n, 0);
     assert.ok(await A.evaluate(() => JSON.parse(localStorage.getItem('wirzwei:stats')).games.connect), 'Siegesserie gespeichert');
-    await A.getByLabel('Reaktion oder Nachricht senden').tap(); await A.getByText('🔥').tap(); await B.locator('.fly').waitFor();
+    await A.getByLabel('Chat öffnen').tap(); await A.locator('.faces').getByText('🔥').tap(); await B.locator('.fly').waitFor(); assert.equal(await A.locator('.chatbox').isVisible(), false);
     return x;
   },
   async 'Neuladen, Broker-Ausfall, Offline, Rückkehr'() {
@@ -303,8 +303,8 @@ for (const half of [0, 1, 2]) PARTS[`Allein gegen Robo: alle Spiele starten, der
     await p.getByLabel('Spiel beenden').tap(); await p.getByRole('button', { name: 'Zur Lobby' }).tap(); await p.waitForSelector('.lobby');
   }
   // Chat im Übungsmodus: eigene Nachricht und eine Antwort sind zu sehen
-  await p.getByLabel('Reaktion oder Nachricht senden').tap(); await p.locator('.write input').fill('Hallo Robo'); await p.getByLabel('Senden', { exact: true }).tap();
-  await p.locator('.say.own', { hasText: 'Hallo Robo' }).waitFor(); await p.locator('.say:not(.own)', { hasText: 'Robo' }).waitFor(); assert.ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes('Hallo Robo'), 'Nachricht wird nicht gespeichert');
+  await p.getByLabel('Chat öffnen').tap(); await p.locator('.write input').fill('Hallo Robo'); await p.getByLabel('Senden', { exact: true }).tap();
+  await p.locator('.msg.own', { hasText: 'Hallo Robo' }).waitFor(); await p.locator('.dotty').waitFor(); await p.getByLabel('Chat schließen').tap(); await p.locator('.bub', { hasText: 'Piep' }).waitFor(); await p.getByLabel('Chat öffnen, eine neue Nachricht').tap(); await p.locator('.msg:not(.own)', { hasText: 'Piep' }).waitFor(); await p.getByLabel('Chat schließen').tap(); assert.ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes('Hallo Robo'), 'Nachricht wird nicht gespeichert');
   // Eine Partie bis zur Revanche
   await p.evaluate(() => { const s = window.__session; s.act({ t: 'propose', g: 'connect', o: { wins: 1 } }); }); await p.waitForSelector('.game');
   for (let i = 0; i < 25; i++) { const g = await p.evaluate(() => { const d = window.__session.room.d; return { ph: d.phase, t: d.game.s.r.turn, c: d.game.s.r.b.findIndex((x) => x < 0) }; }); if (g.ph !== 'game') break; if (g.t === 0) await p.getByLabel(`Spalte ${g.c + 1}`).tap(); await wait(400); if (g.t === 1) await p.waitForFunction(() => { const d = window.__session.room.d; return d.phase !== 'game' || d.game.s.r.turn === 0; }); }
@@ -412,14 +412,28 @@ PARTS['Offline starten, Update einspielen, kaputter Start'] = async () => {
 };
 
 PARTS['Chat und Wortbombe'] = async () => {
-  const x = await pair(), { A, B } = x, TALK = 'Reaktion oder Nachricht senden';
-  const chat = async (p, t) => { await p.getByLabel(TALK).tap(); await p.getByLabel('Nachricht', { exact: true }).fill(t); await p.getByLabel('Senden', { exact: true }).tap(); };
-  await chat(A, 'Los, Wortbombe? <b>jetzt</b>'); await B.locator('.say', { hasText: 'Los, Wortbombe? <b>jetzt</b>' }).waitFor(); assert.equal(await B.locator('.say span b').count(), 0);
-  await B.locator('.say').waitFor({ state: 'detached' });
-  for (const p of [A, B]) assert.ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes('jetzt'), 'Chat wird nicht gespeichert');
+  const x = await pair(), { A, B } = x, box = (p) => p.getByLabel('Nachricht', { exact: true }), knob = (p) => p.locator('#chat .talk'), texts = (p) => p.locator('.msg').evaluateAll((l) => l.map((e) => e.lastChild.textContent));
+  const write = async (p, t) => { await box(p).fill(t); await p.getByLabel('Senden', { exact: true }).tap(); }, chat = async (p, t) => { await knob(p).tap(); await write(p, t); await knob(p).tap(); };
+  // Sprechblase, Zähler, Verlauf
+  await chat(A, 'Los, Wortbombe? <b>jetzt</b>'); await B.locator('.bub', { hasText: 'Los, Wortbombe? <b>jetzt</b>' }).waitFor(); assert.equal(await B.locator('.bub b').count(), 0);
+  await chat(A, 'Hi'); await B.getByLabel('Chat öffnen, 2 neue Nachrichten').waitFor(); assert.ok(await B.locator('.bub', { hasText: 'Hi' }).locator('span').evaluate((e) => parseFloat(getComputedStyle(e).fontSize)) >= 40, 'kurze Nachricht steht groß da');
+  await B.locator('.bub').first().waitFor({ state: 'detached', timeout: 20000 }); await B.locator('.bub').first().waitFor({ state: 'detached', timeout: 20000 }); assert.equal(await B.locator('.talk b').textContent(), '2', 'Die Zahl bleibt, bis man liest');
+  await knob(B).tap(); assert.deepEqual(await texts(B), ['Los, Wortbombe? <b>jetzt</b>', 'Hi']); assert.equal(await B.locator('.talk b').textContent(), '');
+  // Beide im Chat: Tippt gerade, Antwort, angekommen. Das Feld bleibt zum Weiterschreiben offen.
+  await knob(A).tap(); await box(B).fill('ja'); await A.locator('.dotty').waitFor(); await write(B, 'ja klar'); await A.locator('.msg:not(.own)', { hasText: 'ja klar' }).waitFor(); assert.equal(await A.locator('.dotty, .bub').count(), 0); await B.getByText('Angekommen').waitFor(); assert.ok(await box(B).evaluate((e) => e === document.activeElement));
+  await B.getByText('Hi!', { exact: true }).tap(); await A.locator('.msg', { hasText: 'Hi!' }).waitFor(); await knob(B).tap(); await knob(A).tap();
+  // Lea ist kurz weg: Die Nachricht wartet und kommt danach von selbst an
+  await B.context().setOffline(true); await B.evaluate(() => window.__session.ch.links.forEach((l) => l.stop())); await knob(A).tap(); await write(A, 'Bist du noch da?'); await A.getByText('Kommt an, sobald Lea wieder da ist').waitFor(); await wait(1500); assert.ok(!(await B.evaluate(() => window.__session.chat.log.map((m) => m.c))).includes('Bist du noch da?'));
+  await B.context().setOffline(false); await B.evaluate(() => window.__session.ch.links.forEach((l) => l.start())); await B.locator('.bub', { hasText: 'Bist du noch da?' }).waitFor({ timeout: 20000 }); await A.getByText('Angekommen').waitFor();
+  // Neu laden: Der Verlauf kommt vom anderen Handy zurück, auf dem Handy selbst liegt nichts
+  const all = await texts(A); await knob(A).tap(); for (const p of [A, B]) { assert.ok(!(await p.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).includes('jetzt'), 'Chat wird nicht gespeichert'); await p.reload(); await p.locator('.lobby').waitFor(); await p.waitForFunction((n) => window.__session.chat.log.length === n, all.length, { timeout: 20000 }); await knob(p).tap(); assert.deepEqual(await texts(p), all); assert.ok(await p.locator('.msgs').evaluate((e) => e.scrollHeight > e.clientHeight && e.scrollTop + e.clientHeight >= e.scrollHeight - 2), 'Der Chat öffnet beim Neuesten'); await knob(p).tap(); }
+  // Im Spiel: Die Sprechblase fängt keine Tipps ab
+  await x.start('connect', { wins: 1 }); await chat(B, 'Pass mal gut auf, gleich habe ich dich!'); const bub = A.locator('.bub', { hasText: 'Pass mal' }); await bub.waitFor(); await A.waitForTimeout(1700); const r = await bub.boundingBox(); assert.ok(await A.evaluate(([x, y]) => !document.elementFromPoint(x, y).closest('#chat'), [r.x + r.width / 2, r.y + r.height / 2])); await A.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await bub.waitFor({ state: 'detached', timeout: 1500 }); assert.equal(await A.locator('.talk b').textContent(), '1'); assert.equal(await A.locator('.chatbox').isVisible(), false);
+  await A.getByLabel('Spiel beenden').tap(); await A.getByRole('button', { name: 'Zur Lobby' }).tap(); await B.locator('.lobby').waitFor();
+  // Ausgeschaltet
   await B.getByLabel('Einstellungen').tap(); await B.getByRole('switch', { name: /Chat/ }).tap(); await B.getByRole('button', { name: 'Fertig' }).tap();
-  await chat(A, 'Hallo?'); await A.getByText('Lea hat den Chat ausgeschaltet.').waitFor(); assert.equal(await B.locator('.say').count(), 0);
-  await B.getByLabel(TALK).tap(); assert.equal(await B.getByLabel('Nachricht', { exact: true }).count(), 0); await B.getByLabel(TALK).tap();
+  await chat(A, 'Hallo?'); await A.getByText('Lea hat den Chat ausgeschaltet.').waitFor(); assert.equal(await B.locator('.bub').count(), 0); assert.equal(await B.locator('.talk b').textContent(), '');
+  await knob(B).tap(); assert.equal(await box(B).isVisible(), false); await B.locator('.faces').getByText('🔥').tap(); await A.locator('.fly').waitFor();
   await x.start('bomb'); await x.until('Start', async () => (await x.s()).phase === 'play');
   for (let i = 0; i < 4; i++) {
     const s = await x.s(), p = s.turn ? B : A, w = common(s.pre, s.used).filter((k) => !problem(s, k) && /^[a-zäöü]+$/.test(k))[i];
@@ -517,7 +531,7 @@ PARTS['Tastatur: Beim Tippen verschiebt sich nichts'] = async () => {
     assert.equal(await pos(), before, field); const b = await p.locator(field).first().boundingBox(), soft = await p.locator(field).first().getAttribute('inputmode') === 'none'; assert.ok(soft || b.y + b.height <= size.height * 0.52, `${field} bleibt sichtbar`);
     await p.evaluate(() => document.activeElement.blur()); await p.setViewportSize(size); await p.waitForTimeout(900); assert.equal(await pos(), before, `${field} danach`);
   };
-  await A.getByLabel('Reaktion oder Nachricht senden').tap(); await still(A, ['.lobby', '.versus', '.emojis', '.gcard'], '.write input'); await A.getByLabel('Reaktion oder Nachricht senden').tap();
+  await A.getByLabel('Chat öffnen').tap(); await still(A, ['.lobby', '.versus', '.chatbox', '.gcard'], '.write input'); await A.getByLabel('Chat schließen').tap();
   await x.start('slf'); await still(A, ['.game', '.bar', '.letter', '.slf', '.soft'], '.slfrow input');
   assert.equal(await A.locator('.slfrow input').first().getAttribute('inputmode'), 'none');
   { const L = (await x.s()).letters[0], n = (await x.s()).cats.length; // komplett über die Tastatur auf der Seite

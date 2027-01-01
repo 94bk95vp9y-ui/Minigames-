@@ -17,7 +17,7 @@ Private Minispiele-Seite für zwei Personen, jede am eigenen Handy. Statische We
 
 Jedes Spiel hat eine eigene Seite mit Einstellungen, Duell-Stand und Rekord. Rekorde liegen nur im Browser des jeweiligen Handys.
 
-Über den Sprechblasen-Knopf lassen sich Reaktionen und kurze Nachrichten schicken. Nachrichten poppen auf und werden nirgends gespeichert. Gegen Robo geht das auch, er schickt zur Ansicht eine kurze Antwort. In den Einstellungen lässt sich der Chat ausschalten.
+Der Sprechblasen-Knopf oben rechts öffnet auf jeder Seite den Chat: letzte 20 Nachrichten, Eingabefeld, Reaktionen und fertige Sätze zum Antippen. Neue Nachrichten erscheinen als große Sprechblase, danach bleibt eine Zahl am Knopf, bis man sie gelesen hat. Ist die andere Person kurz weg, kommt die Nachricht an, sobald sie wieder da ist. Der Verlauf liegt nur im Arbeitsspeicher der beiden Handys (`js/room/chat.js`): Lädt eins neu, holt es ihn vom anderen, sind beide weg, ist er gelöscht. Gegen Robo geht das auch, er schickt zur Ansicht eine kurze Antwort. In den Einstellungen lässt sich der Chat ausschalten.
 
 ## Online stellen
 
