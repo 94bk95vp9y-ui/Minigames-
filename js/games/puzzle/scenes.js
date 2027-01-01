@@ -1,6 +1,6 @@
 // Puzzlebilder im Plakatstil, 120 × 180. Viele kleine Einzelheiten, damit jedes Teil etwas zu erkennen gibt.
 import { seeded } from '../util.js';
-const K = '#17130e', P = '#fff3dc', RED = '#f23c22', BLUE = '#2b55f5', SUN = '#ffc81e', ORANGE = '#ff8a2b', PINK = '#ff9fca', GREEN = '#0c8a5b', MINT = '#4fd6a0', SKY = '#92c9ff', LILAC = '#c5b0ff', WINE = '#6b1233', BROWN = '#8a4320', NAVY = '#16244f', BOTTLE = '#0b4435';
+const K = '#17130e', P = '#fff3dc', RED = '#f23c22', BLUE = '#2b55f5', SUN = '#ffc81e', ORANGE = '#ff8a2b', PINK = '#ff9fca', GREEN = '#0a7f53', MINT = '#4fd6a0', SKY = '#92c9ff', LILAC = '#c5b0ff', WINE = '#6b1233', BROWN = '#8a4320', NAVY = '#16244f', BOTTLE = '#0b4435';
 const f = (n) => Math.round(n * 10) / 10;
 const c = (x, y, r, fill, more = '') => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill}" ${more}/>`, r = (x, y, w, h, fill, more = '') => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${fill}" ${more}/>`, p = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`, l = (d, stroke, w = 1.5, more = '') => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`, g = (t, x) => `<g transform="${t}">${x}</g>`;
 const many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');

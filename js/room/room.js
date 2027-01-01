@@ -3,6 +3,7 @@
 
 import { GAMES } from '../games/rules.js';
 import { cleanOptions } from '../games/util.js';
+import * as evening from './cup.js';
 
 export class Room {
   constructor(data, rng = Math.random) {
@@ -14,7 +15,7 @@ export class Room {
     return new Room({
       code, epoch: Date.now(), rev: 1, savedAt: Date.now(),
       players: [host, null], score: [0, 0], tally: {}, memory: {},
-      phase: 'lobby', proposal: null, game: null, seq: 0, result: null, again: [false, false], starter: 0,
+      phase: 'lobby', proposal: null, game: null, cup: null, seq: 0, result: null, again: [false, false], starter: 0,
       paused: false, lastK: { sid: '', k: 0 },
     });
   }
@@ -46,15 +47,15 @@ export class Room {
     if (!d.players[1]) return false;
     switch (a.t) {
       case 'propose':
-        if (d.phase !== 'lobby' || !Object.hasOwn(GAMES, a.g)) return false;
+        if (d.phase !== 'lobby' || (a.g !== 'cup' && !Object.hasOwn(GAMES, a.g))) return false;
         if (d.proposal && d.proposal.by !== p) {
           if (d.proposal.g !== a.g) return false;
-          this.#start(a.g, d.proposal.o, now);
-        } else d.proposal = { g: a.g, by: p, o: cleanOptions(GAMES[a.g].options, a.o) };
+          this.#begin(now);
+        } else d.proposal = { g: a.g, by: p, o: cleanOptions(a.g === 'cup' ? evening.CUP : GAMES[a.g].options, a.o) };
         return true;
       case 'accept':
         if (d.phase !== 'lobby' || !d.proposal || d.proposal.by === p || d.proposal.g !== a.g) return false;
-        this.#start(d.proposal.g, d.proposal.o, now);
+        this.#begin(now);
         return true;
       case 'decline':
         if (!d.proposal) return false;
@@ -70,15 +71,33 @@ export class Room {
       case 'again':
         if (d.phase !== 'result' || a.seq !== d.seq) return false;
         d.again[p] = true;
-        if (d.again[0] && d.again[1]) this.#start(d.game.id, d.game.o, now);
+        if (!d.again[0] || !d.again[1]) return true;
+        if (!d.cup) this.#start(d.game.id, d.game.o, now);
+        else { evening.next(d.cup); if (d.cup.over) this.#crown(); this.#pause(); }
         return true;
+      case 'cup': { // zwischen zwei Spielen eines Spieleabends
+        if (d.phase !== 'cup' || a.seq !== d.seq || a.i !== d.cup.i) return false;
+        const c = d.cup; if (a.swap) return evening.swap(c, p, this.#ctx(now)) !== false;
+        if (c.ok[p]) return false;
+        c.ok[p] = true; if (!c.ok[0] || !c.ok[1]) return true;
+        if (c.over) { d.cup = evening.create(c.o, this.#ctx(now)); d.seq++; } else { const id = c.ids[c.i]; this.#start(id, cleanOptions(GAMES[id].options, evening.optionsOf(c, id)), now); }
+        return true;
+      }
       case 'lobby':
         if (d.phase === 'lobby' || a.seq !== d.seq) return false;
-        Object.assign(d, { phase: 'lobby', game: null, result: null, proposal: null });
+        Object.assign(d, { phase: 'lobby', game: null, result: null, proposal: null, cup: null });
         return true;
       default: return false;
     }
   }
+
+  #begin(now) {
+    const d = this.d, { g, o } = d.proposal;
+    if (g !== 'cup') { this.#start(g, o, now); return; }
+    d.cup = evening.create(o, this.#ctx(now)); d.seq++; d.proposal = null; this.#pause();
+  }
+  #pause() { Object.assign(this.d, { phase: 'cup', game: null, result: null, again: [false, false] }); }
+  #crown() { const d = this.d, t = (d.tally.cup ||= { w: [0, 0], last: 0 }); t.w[d.cup.w[0] > d.cup.w[1] ? 0 : 1]++; }
 
   #start(id, o, now) {
     const d = this.d;
@@ -97,6 +116,7 @@ export class Room {
     d.result = r;
     d.game.s.deadline = 0;
     if (r.winner >= 0) { d.score[r.winner]++; d.tally[d.game.id].w[r.winner]++; }
+    if (d.cup) evening.score(d.cup, r.winner);
   }
 
   // Spieluhren laufen über s.deadline. Pausen verschieben sie nach hinten.
@@ -125,7 +145,7 @@ export class Room {
     return structuredClone({
       code: d.code, epoch: d.epoch, me: p, players: d.players.map((x) => x && { name: x.name }),
       score: d.score, tally: Object.fromEntries(Object.entries(d.tally).map(([k, v]) => [k, v.w])),
-      phase: d.phase, proposal: d.proposal, seq: d.seq, result: d.result, again: d.again, paused: d.paused,
+      phase: d.phase, proposal: d.proposal, cup: d.cup || null, seq: d.seq, result: d.result, again: d.again, paused: d.paused,
       game: d.game && {
         id: d.game.id, o: d.game.o,
         left: d.game.s.deadline ? Math.max(0, d.game.s.deadline - now) : 0,

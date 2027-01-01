@@ -59,6 +59,11 @@ const BOTS = {
   emoji: (v, r) => (v.phase === 'show' ? { t: 'next', n: v.i } : r() < 0.96 ? { t: 'guess', n: v.i, w: 'quark' } : r() < 0.2 ? { t: 'quit', n: v.i } : { t: 'guess', n: v.i, w: PUZZLES.find((q) => q.e === v.e).a }),
   ...Object.fromEntries(['stack', 'flap'].map((k) => [k, (v, r) => ({ t: r() < 0.9 ? 'n' : 'out', n: v.num + (r() < 0.9 ? 1 : 0) })])),
   fruit: (v, r) => (r() < 0.95 ? { t: 'n', n: v.num + 1 + pick(r, 40), top: pick(r, 11), k: pick(r, 3) } : r() < 0.2 ? { t: 'out', n: v.num } : { t: 'n', n: -1 }),
+  code: (v, r) => (v.phase === 'hint' ? { t: 'clue', i: v.i, w: ['Quatsch', 'Wasser', 'Xylofon', v.words[0]][pick(r, 4)], n: 1 + pick(r, 4) } : r() < 0.1 ? { t: 'stop', i: v.i } : { t: 'pick', i: v.i, k: pick(r, 20) }),
+  sudoku: (v, r) => (r() < 0.02 ? { t: 'tip', i: -1 } : { t: 'set', i: pick(r, 81), v: 1 + pick(r, 9) }),
+  piano: (v, r) => (r() < 0.95 ? { t: 'n', n: v.num + 1 + pick(r, 4) } : { t: 'done', ms: 5000 + pick(r, 20000) }),
+  nine: (v, r) => ({ i: pick(r, 81) }),
+  who: (v, r) => (v.phase === 'reply' ? { t: 'reply', a: pick(r, 3) } : r() < 0.1 ? { t: 'guess', i: pick(r, 24) } : r() < 0.1 ? { t: 'own', w: 'Mag sie Eis?' } : r() < 0.1 ? { t: 'flip', i: pick(r, 24) } : { t: 'ask', q: pick(r, 14) }),
   mines: (v, r) => ({ i: pick(r, v.open.length), radar: r() < 0.1 || undefined }),
   rps: (v, r) => ({ o: pick(r, 5), n: v.round }),
   bluff: (v, r) => (v.phase === 'roll' ? { t: 'roll', n: v.n } : v.phase === 'say' ? { t: 'say', n: v.n, v: pick(r, 21) } : { t: r() < 0.5 ? 'doubt' : 'trust', n: v.n }),
@@ -117,6 +122,18 @@ for (const id of Object.keys(GAMES).filter((k) => !only || only.includes(k))) {
   });
 }
 
+test('Spieleabend: Plan, Punkte, Tauschen, Stechen, vorzeitiges Ende', () => {
+  const both = (x, a) => { assert.ok(x.act(0, a())); assert.ok(x.act(1, a())); }, go = (x) => both(x, () => ({ t: 'cup', seq: x.d.seq, i: x.d.cup.i })), again = (x) => both(x, () => ({ t: 'again', seq: x.d.seq }));
+  const fake = (x, w) => { const G = GAMES[x.d.game.id], old = [G.result, G.action]; G.result = () => ({ winner: w, text: 't' }); G.action = () => true; x.act(0, { t: 'game', seq: x.d.seq, a: {} }); [G.result, G.action] = old; };
+  const evening = (o, wins) => { const x = room(seeded(9)); x.act(0, { t: 'propose', g: 'cup', o }); assert.ok(x.act(1, { t: 'accept', g: 'cup' })); assert.equal(x.d.phase, 'cup'); assert.equal(new Set(x.d.cup.ids).size, o.n); for (const w of wins) { assert.equal(x.d.cup.over, false); go(x); assert.equal(x.d.phase, 'game'); assert.ok(x.view(1).game.v); fake(x, w); assert.equal(x.d.phase, 'result'); again(x); assert.equal(x.d.phase, 'cup'); x.d = JSON.parse(JSON.stringify(x.d)); } return x; };
+  let x = evening({ n: 3, pool: 'mix', bet: 'ehre' }, [0, 1, 1]); assert.deepEqual(x.d.cup.w, [1, 3]); assert.ok(x.d.cup.over); assert.deepEqual(x.view(0).tally.cup, [0, 1]); assert.deepEqual(x.d.score, [1, 2]); // letztes Spiel zählt doppelt
+  go(x); assert.equal(x.d.cup.i, 0); assert.ok(!x.d.cup.over); // noch ein Abend
+  x = evening({ n: 3, pool: 'kopf', bet: 'ehre' }, [0, 0, 1]); assert.ok(!x.d.cup.over); assert.equal(x.d.cup.ids[3], 'rps'); go(x); assert.equal(x.d.game.id, 'rps'); fake(x, 1); again(x); assert.deepEqual(x.d.cup.w, [2, 3]); assert.ok(x.d.cup.over);
+  x = evening({ n: 5, pool: 'action', bet: 'massage' }, [0, 0, 0, 0]); assert.ok(x.d.cup.over, 'vorzeitig entschieden');
+  x = evening({ n: 5, pool: 'action', bet: 'ehre' }, [0, 0, 0]); assert.ok(!x.d.cup.over); // noch 3 Punkte zu holen
+  const old = x.d.cup.ids[3], s = { t: 'cup', seq: x.d.seq, i: 3, swap: true }; assert.ok(x.act(0, s)); assert.notEqual(x.d.cup.ids[3], old); assert.ok(!x.act(0, s), 'nur einmal tauschen'); assert.ok(x.act(1, s));
+  assert.ok(x.act(1, { t: 'lobby', seq: x.d.seq })); assert.equal(x.d.cup, null); assert.equal(x.view(0).cup, null);
+});
 test('Geheimes bleibt beim Gegner verborgen', () => {
   const x = room(seeded(5)); const start = (g) => { if (x.d.phase !== 'lobby') x.act(0, { t: 'lobby', seq: x.d.seq }); x.act(0, { t: 'propose', g }); x.act(1, { t: 'accept', g }); };
   const g = (p, a) => x.act(p, { t: 'game', seq: x.d.seq, a });

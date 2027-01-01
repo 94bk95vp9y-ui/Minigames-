@@ -1,8 +1,8 @@
 // Plakatmotive: flache Druckfarben, einfache Formen, kein Verlauf. Zeichenfläche 120 x 100,
 // Motive dürfen über den Rand hinausragen, die Fläche schneidet sie ab.
-export const C = { ink: '#17130e', paper: '#fff3dc', sun: '#ffc81e', red: '#f23c22', blue: '#2b55f5', green: '#0c8a5b', mint: '#93dfb8', bottle: '#0b4435', pink: '#ff9fca', sky: '#92c9ff', orange: '#ff8a2b', brown: '#8a4320', wine: '#6b1233', lilac: '#c5b0ff' };
+export const C = { ink: '#17130e', paper: '#fff3dc', sun: '#ffc81e', red: '#f23c22', blue: '#2b55f5', green: '#0a7f53', mint: '#93dfb8', bottle: '#0b4435', pink: '#ff9fca', sky: '#92c9ff', orange: '#ff8a2b', brown: '#8a4320', wine: '#6b1233', lilac: '#c5b0ff' };
 const { ink, paper, sun, red, blue, green, mint, bottle, pink, sky, orange, brown, wine, lilac } = C;
-const svg = (x) => `<svg viewBox="0 0 120 100" fill="none" aria-hidden="true">${x}</svg>`;
+const svg = (x) => `<svg viewBox="0 0 120 100" preserveAspectRatio="xMidYMax" fill="none" aria-hidden="true">${x}</svg>`;
 const c = (x, y, r, f, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${more}/>`;
 const r = (x, y, w, h, f, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${more}/>`;
 const p = (d, f, more = '') => `<path d="${d}" fill="${f}" ${more}/>`;
@@ -17,6 +17,12 @@ const die = (pips, a, b) => r(-22, -22, 44, 44, a, 'rx="7"') + pips.map(([x, y])
 const balloon = (x, y, f) => `<ellipse cx="${x}" cy="${y}" rx="15" ry="18" fill="${f}"/>` + p(`M${x - 4} ${y + 22}l4-6 4 6z`, f);
 
 export const ART = {
+  code: svg(l('M60 100V34', ink, 7) + l('M42 100l18-40 18 40M49 84h22', ink, 5) + c(60, 26, 9, red) + l('M42 42a25 25 0 0 1 0-32M29 54a42 42 0 0 1 0-56', ink, 7) + l('M78 42a25 25 0 0 0 0-32M91 54a42 42 0 0 0 0-56', blue, 7) + r(84, 74, 32, 15, paper) + r(4, 74, 32, 15, paper) + l('M89 81.5h22M9 81.5h22', ink, 4)),
+  sudoku: svg(r(12, 2, 96, 96, ink) + many(9, (i) => r(15 + (i % 3) * 31, 5 + Math.floor(i / 3) * 31, 28, 28, i === 4 ? sun : paper)) + t(29, 28, 24, ink, '5') + t(91, 28, 24, red, '2') + t(60, 60, 26, ink, '9') + t(29, 90, 24, blue, '7') + t(91, 90, 24, ink, '1') + t(60, 28, 24, blue, '8') + t(29, 59, 24, red, '4')),
+  piano: svg(r(8, 0, 104, 100, paper) + r(8, 72, 26, 28, ink) + r(34, 44, 26, 28, ink) + r(86, 16, 26, 28, ink) + r(60, 0, 26, 16, ink) + l('M34 0v100M60 0v100M86 0v100', '#17130e40', 1) + c(21, 86, 9, red) + c(47, 58, 9, blue) + g('translate(98 76)', `<ellipse cx="-6" cy="12" rx="8" ry="6" fill="${ink}"/>` + r(-1, -18, 4, 30, ink) + p('M-1-18l14 6v7l-14-6z', ink))),
+  nine: svg(r(10, -4, 100, 100, ink) + many(9, (i) => r(14 + (i % 3) * 32, Math.floor(i / 3) * 32, 28, 28, i === 4 ? sun : paper)) + l('M18 4l20 20M38 4l-20 20M82 68l20 20M102 68l-20 20', red, 6) + c(60, 14, 9, 'none', `stroke="${blue}" stroke-width="6"`) + c(28, 78, 9, 'none', `stroke="${blue}" stroke-width="6"`) + l('M50 36l8 8M58 36l-8 8', red, 3) + c(67, 53, 3.5, 'none', `stroke="${blue}" stroke-width="3"`) + l('M87 41l8 8M95 41l-8 8', red, 3)),
+  who: svg(g('rotate(-7 40 60)', r(8, 8, 52, 84, paper) + r(13, 13, 42, 48, sky) + `<ellipse cx="34" cy="42" rx="13" ry="15" fill="#e3a472"/>` + p('M19 40C17 22 51 20 49 40c-6-8-22-8-30 0z', ink) + c(29, 42, 4.6, '#fff3dc80', `stroke="${ink}" stroke-width="2"`) + c(39, 42, 4.6, '#fff3dc80', `stroke="${ink}" stroke-width="2"`) + p('M16 61c2-8 34-8 36 0z', red) + l('M14 70h40M14 78h26', ink, 4)) + g('rotate(8 88 56)', r(64, 14, 50, 82, ink) + t(89, 74, 54, sun, '?'))),
+  cup: svg(g('translate(66 12) scale(.9)', l('M-25 10h-13c-5 0-5 5-4 10 2 12 9 17 21 18M25 10h13c5 0 5 5 4 10-2 12-9 17-21 18', ink, 7) + p('M-27 0H0v58C-18 54-27 40-27 20z', red) + p('M27 0H0v58c18-4 27-18 27-38z', blue) + r(-31, -5, 62, 9, paper) + r(-5, 56, 10, 20, ink) + p('M-20 76h40l5 20h-50z', ink) + r(-12, 82, 24, 7, paper)) + p('M14 12l3 9 9 3-9 3-3 9-3-9-9-3 9-3z', paper) + p('M112 50l2 6 6 2-6 2-2 6-2-6-6-2 6-2z', paper)),
   cups: svg(cup(44, 62, 1.15) + cup(84, 62, 1.15) + cup(64, 22, 1.15) + c(18, 20, 8.5, paper) + l('M-6 62Q-2 30 12 24', ink, 2.6, 'stroke-dasharray="0.100 6" stroke-linecap="round"')),
   darts: svg(c(76, 62, 62, ink) + c(76, 62, 52, paper) + c(76, 62, 40, red) + c(76, 62, 28, paper) + c(76, 62, 16, green) + c(76, 62, 6, red) + l('M76 62L36 22', ink, 5) + l('M58 44L40 26', sun, 9) + p('M42 28L32 32 14 14 24 10zM42 28l-4-10L20-8 18 8z', sun)),
   pool: svg(l('M-10 104L52 50', sun, 7) + l('M34 65.600L52 50', paper, 7) + c(80, 54, 42, ink) + c(80, 48, 20, paper) + t(80, 59.500, 32, ink, '8') + c(22, 32, 13, red) + c(22, 30, 5.5, paper)),
@@ -44,8 +50,8 @@ export const ART = {
   dice: svg(g('translate(40 60) rotate(-14) scale(1.180)', die([[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], paper, ink)) + g('translate(92 48) rotate(18) scale(0.960)', die([[-1, -1], [0, 0], [1, 1]], red, paper))),
   memory: svg(many(8, (i) => { const x = i % 4, y = Math.floor(i / 4), up = i === 1 || i === 6, X = -2 + x * 32, Y = 18 + y * 42; return r(X, Y, 28, 38, up ? paper : ink, 'rx="4"') + (up ? p(`M${X + 14} ${Y + 28}c-7-6-10-9-10-13a5.300 5.300 0 0 1 10-2.500 5.300 5.300 0 0 1 10 2.500c0 4-3 7-10 13z`, red) : p(`M${X + 14} ${Y + 9}l8 10-8 10-8-10z`, lilac)); })),
   stack: svg(l('M-4 98h130', ink, 8) + [[30, 78, 60, red], [32, 62, 56, '#b5260f'], [36, 46, 50, red], [40, 30, 42, '#b5260f']].map(([x, y, w, f]) => r(x, y, w, 15.500, f) + many(Math.floor(w / 11), (i) => r(x + 5 + i * 11, y + 4.500, 6, 7, paper))).join('') + g('rotate(-9 84 10)', r(66, 6, 42, 15.500, red) + many(3, (i) => r(72 + i * 12, 10.500, 6, 7, paper))) + g('rotate(28 104 58)', r(98, 50, 13, 15, red))),
-  flap: svg(r(70, -10, 26, 44, ink) + r(66, 26, 34, 11, paper) + r(70, 82, 26, 40, ink) + r(66, 72, 34, 11, paper) + c(40, 54, 24, red) + p('M58 46l22 9-22 9z', sun) + c(49, 46, 8.500, paper) + c(52, 46, 4, ink) + '<ellipse cx="31" cy="60" rx="15" ry="9" transform="rotate(-24 31 60)" fill="#b5260f"/>' + p('M19 48L-2 40l4 20z', '#b5260f') + l('M4 84h16M-6 94h22', ink, 4)),
-  fruit: svg(r(-4, 30, 9, 80, ink) + r(115, 30, 9, 80, ink) + c(34, 76, 27, '#00b56f') + p('M14 58q8 18 0 36M26 50q9 26 0 52M42 50q-9 26 0 52M54 58q-8 18 0 36', 'none', 'stroke="#0b4435" stroke-width="4"') + c(27, 72, 3, ink) + c(41, 72, 3, ink) + l('M28 80q6 6 12 0', ink, 3) + c(86, 82, 21, orange) + c(80, 79, 2.600, ink) + c(92, 79, 2.600, ink) + l('M81 86q5 5 10 0', ink, 2.600) + c(70, 46, 14, red) + p('M70 33q-2-10 8-13', 'none', `stroke="${ink}" stroke-width="3"`) + '<ellipse cx="82" cy="24" rx="8" ry="4.500" transform="rotate(-20 82 24)" fill="#0c8a5b"/>' + c(66, 44, 2, paper) + c(75, 44, 2, paper) + l('M67 50q3.500 3 7 0', paper, 2) + c(102, 50, 9, '#7a3ff0')),
+  flap: svg(r(70, 0, 26, 34, ink) + r(66, 26, 34, 11, paper) + r(70, 82, 26, 40, ink) + r(66, 72, 34, 11, paper) + c(40, 54, 24, red) + p('M58 46l22 9-22 9z', sun) + c(49, 46, 8.500, paper) + c(52, 46, 4, ink) + '<ellipse cx="31" cy="60" rx="15" ry="9" transform="rotate(-24 31 60)" fill="#b5260f"/>' + p('M19 48L-2 40l4 20z', '#b5260f') + l('M4 84h16M-6 94h22', ink, 4)),
+  fruit: svg(r(-4, 30, 9, 80, ink) + r(115, 30, 9, 80, ink) + c(34, 76, 27, '#00b56f') + p('M14 58q8 18 0 36M26 50q9 26 0 52M42 50q-9 26 0 52M54 58q-8 18 0 36', 'none', 'stroke="#0b4435" stroke-width="4"') + c(27, 72, 3, ink) + c(41, 72, 3, ink) + l('M28 80q6 6 12 0', ink, 3) + c(86, 82, 21, orange) + c(80, 79, 2.600, ink) + c(92, 79, 2.600, ink) + l('M81 86q5 5 10 0', ink, 2.600) + c(70, 46, 14, red) + p('M70 33q-2-10 8-13', 'none', `stroke="${ink}" stroke-width="3"`) + '<ellipse cx="82" cy="24" rx="8" ry="4.500" transform="rotate(-20 82 24)" fill="#0a7f53"/>' + c(66, 44, 2, paper) + c(75, 44, 2, paper) + l('M67 50q3.500 3 7 0', paper, 2) + c(102, 50, 9, '#7a3ff0')),
   mines: svg(many(12, (i) => r((i % 4) * 32 - 3, Math.floor(i / 4) * 32 + 4, 30, 30, [1, 6, 8].includes(i) ? paper : ink)) + t(44, 28, 24, blue, '1') + t(12, 92, 24, red, '3') + c(76, 51, 10.500, ink) + l('M76 36v30M61 51h30M65.500 40.500l21 21M86.500 40.500l-21 21', ink, 3.500) + c(72.500, 47.500, 2.600, paper) + l('M46 92V60', paper, 4) + p('M47 60l22 8-22 9z', red) + l('M108 94V64', paper, 4) + p('M109 64l20 8-20 8z', blue)),
   rps: svg(g('rotate(18 20 60)', r(0, 52, 60, 30, red) + c(62, 66, 23, paper) + l('M58 54h26M60 66h26M60 78h22', ink, 3.500, 'stroke-linecap="round"') + r(-20, 50, 30, 34, '#b5260f')) + g('translate(108 28) rotate(-16)', r(-20, -12, 60, 26, blue) + c(-22, 2, 17, paper) + g('rotate(-10 -30 -4)', r(-66, -9, 42, 10, paper, 'rx="5"')) + g('rotate(8 -30 6)', r(-66, 3, 42, 10, paper, 'rx="5"')) + l('M-28-2v10M-20 0v10', ink, 3, 'stroke-linecap="round"'))),
   bluff: svg(p('M34 8h56l13 74H21z', ink) + p('M28.500 40h67l3.500 20h-74z', sun) + r(14, 80, 96, 12, ink) + g('translate(20 88) rotate(-12) scale(.62)', die([[-1, -1], [1, 1]], paper, ink)) + g('translate(106 90) rotate(14) scale(.62)', die([[0, 0]], paper, red)) + c(50, 50, 5, ink) + c(74, 50, 5, ink) + l('M44 42l10 3M80 42l-10 3', ink, 3)),
@@ -62,6 +68,9 @@ export const ART = {
 };
 // Farbwelt je Spiel: [Fläche, Schrift darauf, Akzent]
 export const INK = {
+  code: [mint, ink, sun], sudoku: [sky, ink, sun],
+  piano: [lilac, ink, sun], nine: [orange, ink, sun], who: [pink, ink, sun],
+  cup: [sun, ink, paper],
   cups: [pink, ink, red], darts: [bottle, paper, sun], pool: [green, paper, sun], golf: [mint, ink, red], tanks: [orange, ink, paper], reaction: [sun, ink, red],
   ships: [sky, ink, sun], chess: [wine, paper, pink], checkers: [paper, ink, sun], mill: [bottle, paper, sun], mancala: [lilac, ink, sun], connect: [sun, ink, paper], reversi: [mint, ink, sun], boxes: [paper, ink, sun],
   bomb: [orange, ink, paper], draw: [lilac, ink, sun], know: [pink, ink, sun], quiz: [ink, paper, sun], word: [paper, ink, green], hunt: [sky, ink, sun], slf: [mint, ink, sun], emoji: [pink, ink, sun], hangman: [sky, ink, sun],
@@ -71,6 +80,9 @@ export const INK = {
 };
 // Zeilen auf dem Plakat. Ohne Eintrag steht der ganze Name in einer Zeile.
 export const TITLE = {
+  code: ['Funk', 'spruch'], sudoku: ['Sudoku'],
+  piano: ['Tasten', 'lauf'], nine: ['Neun', 'malklug'], who: ['Steck', 'brief'],
+  cup: ['Spiele', 'abend'],
   cups: ['Becher', 'Wurf'], golf: ['Mini', 'Golf'], tanks: ['Panzer', 'Duell'], reaction: ['Reaktions', 'Duell'], ships: ['Schiffe', 'versenken'], connect: ['Vier', 'gewinnt'], boxes: ['Käse', 'kästchen'],
   bomb: ['Wort', 'bombe'], draw: ['Zeichnen', '& Raten'], know: ['Kennst', 'du mich?'], quiz: ['Quiz', 'Duell'], word: ['Wort', 'duell'], hunt: ['Wort', 'jagd'], slf: ['Stadt', 'Land', 'Fluss'], emoji: ['Emoji', 'Rätsel'], hangman: ['Galgen', 'männchen'],
   cards: ['Letzte', 'Karte'], dice: ['Würfel', 'Duell'],

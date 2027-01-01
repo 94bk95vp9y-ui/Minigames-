@@ -5,6 +5,7 @@ import { goal, STAGES, R } from './touch/rules.js';
 import { gates, speed, X } from './flap/rules.js';
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const LIVE = {
+  sudoku: { step(g, m, now, send) { if (m.cell !== undefined && m.shown !== m.cell && now > m.due - 5000) { m.shown = m.cell; send({ c: m.cell }); } }, fx() {} },
   touch: {
     step({ s }, m, now, send) {
       const q = s.first === 1 ? 0 : 1, [kind, need, , lead] = STAGES[s.i], t = (s.at - (s.deadline - now)) / 1000; if (m.st !== s.i) { m.st = s.i; m.prog = 0; }

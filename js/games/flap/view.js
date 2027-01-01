@@ -19,7 +19,7 @@ export default function mount(root, api) {
     flap = Math.max(0, flap - dt * 5);
     g.fillStyle = '#92c9ff'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffc81e'; g.beginPath(); g.arc(76, 30, 13, 0, 7); g.fill();
     g.fillStyle = P; for (let i = 0; i < 4; i++) { const x = ((i * 43 - d * 0.16) % 172 + 172) % 172 - 20, c = 22 + (i * 29) % 46; g.beginPath(); g.arc(x, c, 4.5, 0, 7); g.arc(x + 6, c - 2.5, 5.5, 0, 7); g.arc(x + 12, c, 4.5, 0, 7); g.rect(x, c, 12, 4.5); g.fill(); }
-    g.fillStyle = '#0c8a5b'; for (let i = 0; i < 6; i++) { const x = ((i * 31 - d * 0.4) % 186 + 186) % 186 - 30; g.beginPath(); g.arc(x, GROUND + 6, 19 + (i * 7) % 9, Math.PI, 0); g.fill(); }
+    g.fillStyle = '#0a7f53'; for (let i = 0; i < 6; i++) { const x = ((i * 31 - d * 0.4) % 186 + 186) % 186 - 30; g.beginPath(); g.arc(x, GROUND + 6, 19 + (i * 7) % 9, Math.PI, 0); g.fill(); }
     if (gate) for (let i = Math.max(0, n - 1); i < n + 4; i++) { const q = gate(i), x = q.x - d; if (x < -12 || x > W + 12) continue; const a = q.y - q.size / 2, b = q.y + q.size / 2; g.fillStyle = K; g.fillRect(x - 7, 0, 14, a); g.fillRect(x - 7, b, 14, GROUND - b); g.fillStyle = P; g.fillRect(x - 9, a - 6, 18, 6); g.fillRect(x - 9, b, 18, 6);
       if (v && v.points[o] === i + 1 && v.out[o]) { g.fillStyle = COL[o]; g.fillRect(x + 9, a - 6, 26, 6); g.fillStyle = P; g.font = '700 4.4px Familjen'; g.textAlign = 'left'; g.fillText(api.names[o].slice(0, 10), x + 10.5, a - 1.6); } }
     g.fillStyle = K; g.fillRect(0, GROUND, W, H); g.fillStyle = '#ffc81e'; for (let i = 0; i < 9; i++) { const x = ((i * 14 - d) % 126 + 126) % 126 - 14; g.fillRect(x, GROUND + 3, 7, 2); }

@@ -13,6 +13,9 @@ import { wakeStages } from './ui/kit.js';
 import { optionText, cleanOptions } from './games/util.js';
 import { gameStats, record } from './room/profile.js';
 import { burst, party, pop, shake, bump, step, snap, hit, roll } from './ui/juice.js';
+import { plan } from './ui/evening.js';
+import { worth } from './room/cup.js';
+import { betLine } from './games/rps/rules.js';
 import { watchUpdates, applyUpdate, forceUpdate } from './update.js';
 import { newCode, cleanCode, CODE_LENGTH } from './config.js';
 
@@ -243,6 +246,7 @@ function render() {
   if (!view) renderConnecting();
   else if (!view.players[1]) renderInvite();
   else if (view.phase === 'lobby') renderLobby();
+  else if (view.phase === 'cup') renderCup();
   else renderGame();
   if (session) renderSheets();
 }
@@ -271,7 +275,23 @@ function linkText() {
   return { shaky: 'Verbindung wackelt …', away: `${other()} ist kurz weg`, offline: `${other()} ist gerade nicht da`, left: `${other()} hat den Raum verlassen`, none: `Warte auf ${other()} …`, online: '' }[link.peer];
 }
 
+// ---------- Spieleabend: der Plan zwischen den Spielen ----------
+function renderCup() {
+  closeGame(); picked = null; const c = view.cup, was = screen?.name, s = setScreen('cup', () => ({ n: c.log.length, el: h('section.screen.evening.tone', { style: tone('cup') }) }));
+  const key = JSON.stringify([view.seq, c, view.players]), act = (x) => session.act({ t: 'cup', seq: view.seq, i: c.i, ...x }); loadView(c.ids[c.i] || 'cup').catch(() => {});
+  if (s.key !== key) {
+    const first = !s.key, top = s.el.querySelector('.strips')?.scrollTop; s.key = key;
+    fill(s.el, h('div.topline', h('button.round', { 'aria-label': 'Spieleabend beenden', svg: I.close, onclick: askLeave }), talkButton()), s.net = h('div.netline'),
+      plan(c, view.me, view.players.map((p) => p.name), first && was === 'game', { ready: () => { play('good'); act({}); }, swap: () => { play('flip'); act({ swap: true }); }, leave: () => session.act({ t: 'lobby', seq: view.seq }) }));
+    const list = s.el.querySelector('.strips'), now = list.querySelector('.nextup'); if (now) list.scrollTop = Math.max(0, now.offsetTop - list.offsetTop - 44); else if (top) list.scrollTop = top;
+    if (first && was === 'game') { if (c.over) { const w = c.w[view.me] > c.w[1 - view.me]; play(w ? 'win' : 'lose'); if (w) { party(); buzz([30, 50, 30, 50, 120]); } } else play('flip'); }
+    else if (first) { const el = h('div.intro', { 'aria-hidden': 'true' }, nameOf('div', 'cup', 0.2, 1.25)); s.el.append(el); setTimeout(() => el.remove(), 850); }
+  }
+  s.net.textContent = linkText();
+}
+
 // ---------- Lobby: die Plakatwand ----------
+const recent = () => (store.get('recent') || []).filter((id) => LIST.includes(id));
 let lobbyTop = 0;
 function strength() { // Spielstärke von Robo
   const T = ['leicht', 'mittel', 'schwer'], b = h('button.pill', { 'aria-label': 'Spielstärke von Robo', onclick: () => { session.level = (session.level + 1) % 3; store.set('robo', session.level); b.textContent = T[session.level]; play('tap'); } }, T[session.level]);
@@ -297,10 +317,11 @@ function renderLobby() {
   if (picked) { hub(picked); return; }
   const s = setScreen('lobby', () => {
     const head = h('div.versus'), state = h('div.linkline'), tallies = {}, tabs = {}, parts = {};
-    const wall = h('div.wall.scroll', Object.entries(CATS).map(([c, name]) => {
+    const evening = card('cup', 'w'), last = recent().slice(0, 4); tallies.cup = evening.tally;
+    const wall = h('div.wall.scroll', h('section', evening.el, last.length > 1 && h('div.recent', last.map((id) => { const el = h('button.tone', { 'aria-label': `${META[id].name}, zuletzt gespielt`, style: tone(id), onclick: () => detail(id, el) }, h('span.ico', { svg: ART[id] })); return el; }))), Object.entries(CATS).map(([c, name]) => {
       const ids = arrange(LIST.filter((id) => META[id].cat === c));
       return parts[c] = h('section', poster('h2.cat', name, [name], 0.13, 1.4), ids.map(([id, size]) => { const k = card(id, size); tallies[id] = k.tally; return k.el; }));
-    }), h('section', h('button.gcard.w.lucky.tone', { onclick: () => detail(LIST[Math.floor(Math.random() * LIST.length)]) }, session.solo ? 'Such eins für mich aus' : 'Such eins für uns aus', h('span', { svg: I.dice }))));
+    }), h('section', h('button.gcard.w.lucky.tone', { onclick: () => { const l = LIST.filter((id) => !recent().includes(id)); detail(l[Math.floor(Math.random() * l.length)]); } }, session.solo ? 'Such eins für mich aus' : 'Such eins für uns aus', h('span', { svg: I.dice }))));
     const mark = () => { let now = null; for (const c of Object.keys(CATS)) if (!now || parts[c].offsetTop <= wall.scrollTop + 60) now = c; for (const c of Object.keys(CATS)) tabs[c].classList.toggle('on', c === now); };
     let busy = false;
     wall.addEventListener('scroll', () => { if (busy) return; busy = true; requestAnimationFrame(() => { busy = false; lobbyTop = wall.scrollTop; mark(); }); }, { passive: true });
@@ -316,7 +337,7 @@ function renderLobby() {
     fill(s.head, big(m), big(o));
   }
   const text = linkText(); if (s.text !== text) { s.text = text; fill(s.state, text, text && link?.self === 'online' && ['offline', 'left', 'none'].includes(link?.peer) && h('button.btn', { onclick: share }, 'Link schicken')); }
-  for (const id of LIST) { const t = view.tally[id], k = t && t[0] + t[1] ? `${t[m]}:${t[o]}` : ''; if (s.tallies[id].dataset.k !== k) { s.tallies[id].dataset.k = k; fill(s.tallies[id], k && [h('i', { class: pc(m) }, t[m]), h('i', { class: pc(o) }, t[o])]); } }
+  for (const id of ['cup', ...LIST]) { const t = view.tally[id], k = t && t[0] + t[1] ? `${t[m]}:${t[o]}` : ''; if (s.tallies[id].dataset.k !== k) { s.tallies[id].dataset.k = k; fill(s.tallies[id], k && [h('i', { class: pc(m) }, t[m]), h('i', { class: pc(o) }, t[o])]); } }
 }
 
 // ---------- Eigene Seite jedes Spiels ----------
@@ -365,9 +386,9 @@ function renderSheets() {
 
   if (asking) {
     const g = view.phase !== 'lobby', alone = session.solo, out = alone ? 'Üben beenden' : 'Raum verlassen';
-    const co = g && META[view.game.id].co;
-    sheet('leave' + g, () => [h('h2', co ? 'Aufhören?' : g ? 'Spiel beenden?' : `${out}?`),
-      h('p.hint', co ? (alone ? 'Du landest wieder in der Lobby.' : 'Ihr landet beide in der Lobby.') : g ? (alone ? 'Diese Runde zählt dann nicht.' : 'Ihr landet beide in der Lobby. Diese Runde zählt dann nicht.') : alone ? 'Der Punktestand gegen Robo wird nicht gespeichert.' : 'Euer Punktestand bleibt gespeichert. Ihr könnt später weiterspielen.'),
+    const co = g && view.game && META[view.game.id].co, cup = view.cup && !view.cup.over;
+    sheet('leave' + g, () => [h('h2', co ? 'Aufhören?' : cup ? 'Spieleabend beenden?' : g && view.game ? 'Spiel beenden?' : `${out}?`),
+      h('p.hint', cup ? `Dann gibt es heute keinen Sieger, und ${alone ? 'du landest' : 'ihr landet'} wieder in der Lobby.` : co ? (alone ? 'Du landest wieder in der Lobby.' : 'Ihr landet beide in der Lobby.') : g ? (alone ? 'Diese Runde zählt dann nicht.' : 'Ihr landet beide in der Lobby. Diese Runde zählt dann nicht.') : alone ? 'Der Punktestand gegen Robo wird nicht gespeichert.' : 'Euer Punktestand bleibt gespeichert. Ihr könnt später weiterspielen.'),
       h('button.btn.main', { onclick: close }, co ? 'Weitermachen' : 'Weiterspielen'),
       g && h('button.btn', { onclick: () => { asking = false; session.act({ t: 'lobby', seq: view.seq }); render(); } }, 'Zur Lobby'),
       g && h('button.btn', { onclick: () => { asking = false; tuning = true; render(); } }, 'Einstellungen'),
@@ -384,8 +405,8 @@ function renderSheets() {
   }
   if (view.phase === 'result') {
     if (Date.now() < resultAt) { sheet(null); return; }
-    const w = view.result.winner, m = view.me, again = (text) => [h('button.btn.main.pulse', { disabled: view.again[m], onclick: () => session.act({ t: 'again', seq: view.seq }) }, view.again[m] ? `Warte auf ${o} …` : view.again[1 - m] ? `${text} annehmen` : text),
-      view.again[1 - m] && !view.again[m] && h('p.hint', `${o} ist dabei!`), h('button.btn', { onclick: () => session.act({ t: 'lobby', seq: view.seq }) }, 'Zur Lobby')];
+    const w = view.result.winner, m = view.me, cup = view.cup, sum = cup ? cup.w : view.score, add = cup ? worth(cup, cup.i) : 1, again = (t) => { const text = cup ? 'Weiter' : t; return [h('button.btn.main.pulse', { disabled: view.again[m], onclick: () => session.act({ t: 'again', seq: view.seq }) }, view.again[m] ? `Warte auf ${o} …` : view.again[1 - m] && !cup ? `${text} annehmen` : text),
+      view.again[1 - m] && !view.again[m] && h('p.hint', cup ? `${o} ist schon weiter.` : `${o} ist dabei!`), cup ? h('button.btn.quiet', { onclick: askLeave }, 'Spieleabend beenden') : h('button.btn', { onclick: () => session.act({ t: 'lobby', seq: view.seq }) }, 'Zur Lobby')]; };
     if (view.result.co) { // gemeinsam geschafft: kein Sieger, kein Punktestand
       const r = view.result, pic = game?.inst.picture;
       sheet('result' + view.seq + view.again, () => [poster('h2', r.title, r.head || [r.title], 0.19, 1.2), r.text && h('p.lead', r.text), pic && h('div.keepsake', pic(), h('button.btn.main', { onclick: () => savePicture(pic(), META[view.game.id].name) }, 'Bild sichern')),
@@ -394,11 +415,11 @@ function renderSheets() {
       return;
     }
     sheet('result' + view.seq + view.again, () => {
-      const id = view.game.id, mt = META[id], pz = prize, counted = shownWin === view.seq, was = (p) => view.score[p] - (p === w && !counted ? 1 : 0); shownWin = view.seq;
-      const box = h('div.final'), side = (p) => { const num = h('div.num', was(p)), el = h('div', { class: pc(p), style: { '--sh': share2(was(p), was(1 - p)) } }, h('div.who', view.players[p].name), num); if (!counted && w >= 0) setTimeout(() => { el.style.setProperty('--sh', share2(view.score[p], view.score[1 - p])); if (p !== w) return; num.textContent = view.score[p]; bump(num, 1.5); if (num.isConnected) hit(num, { p, mine: p === m, lv: 2, text: '+1' }); }, 560); return el; };
+      const id = view.game.id, mt = META[id], pz = prize, counted = shownWin === view.seq, was = (p) => sum[p] - (p === w && !counted ? add : 0); shownWin = view.seq;
+      const box = h('div.final'), side = (p) => { const num = h('div.num', was(p)), el = h('div', { class: pc(p), style: { '--sh': share2(was(p), was(1 - p)) } }, h('div.who', view.players[p].name), num); if (!counted && w >= 0) setTimeout(() => { el.style.setProperty('--sh', share2(sum[p], sum[1 - p])); if (p !== w) return; num.textContent = sum[p]; bump(num, 1.5); if (num.isConnected) hit(num, { p, mine: p === m, lv: 2, text: `+${add}` }); }, 560); return el; };
       fill(box, side(m), side(1 - m));
       const head = w < 0 ? poster('h2', 'Unentschieden!', ['Unent-', 'schieden!'], 0.16) : w === m ? poster('h2', 'Du gewinnst!', ['Du', 'gewinnst!'], 0.19, 1.2) : poster('h2', `${o} gewinnt!`, [o, 'gewinnt!'], 0.19, 1.2);
-      return [head, h('p.hint', view.result.text), box, view.result.bet && w >= 0 && h('p.new', `${view.players[1 - w].name} ${view.result.bet}`),
+      return [head, h('p.hint', view.result.text), box, view.result.bet && w >= 0 && h('p.new', betLine(view.result.bet, w !== m, o)),
         view.result.rows && h('table.rows', view.result.rows.map((x) => h('tr', h('td', x[1 + m]), h('th', x[0]), h('td', x[2 - m])))),
         pz?.record && h('p.new', `Neuer Rekord: ${pz.record} ${mt.best[1]}`), pz?.streak > 1 && h('p.new', `${pz.streak} Siege in Folge!`),
         again('Revanche')];
@@ -432,7 +453,7 @@ function renderGame() {
   picked = null;
   const key = `${view.seq}/${view.game.v.series?.n ?? 0}`; // neuer Satz = frisches Brett
   if (!game || game.key !== key || screen?.name !== 'game') {
-    closeGame(); screen = null;
+    closeGame(); screen = null; if (view.phase === 'game') store.set('recent', [view.game.id, ...recent().filter((id) => id !== view.game.id)].slice(0, 6));
     const m = view.me, chips = [m, 1 - m].map((p) => ({ p, num: h('b'), name: h('span'), sets: h('em') }));
     const net = h('div.netline'), status = h('p.status', { 'aria-live': 'polite' }), stage = h('div.stage');
     chips.forEach((c) => { c.el = h('div.chip', { class: pc(c.p) }, c.name, c.sets, c.num); });
@@ -477,7 +498,7 @@ function head() {
     c.name.textContent = c.p === me ? 'Du' : view.players[c.p].name; score(c, v.points ? v.points[c.p] : null, set?.w[c.p]);
     const need = set?.need > 1 ? set.need : 0;
     fill(c.sets, !need ? '' : need <= 5 ? Array.from({ length: need }, (_, i) => h('i', { class: i < set.w[c.p] ? 'on' : '' })) : `${set.w[c.p]}`);
-    c.el.classList.toggle('on', t === c.p);
+    c.el.classList.toggle('on', t === c.p); c.el.classList.toggle('long', v.points?.[c.p] > 99);
   });
   say1(view.phase === 'result' ? (view.result.co ? view.result.title : view.result.winner < 0 ? 'Unentschieden' : view.result.winner === me ? 'Gewonnen!' : `${other()} gewinnt`)
     : set?.show ? (set.show.winner === me ? 'Satz für dich!' : set.show.winner < 0 ? 'Kein Punkt' : `Satz für ${other()}`) : game.text ?? (isTurn ? (t === me ? 'Du bist dran' : `${other()} ist dran`) : ''));

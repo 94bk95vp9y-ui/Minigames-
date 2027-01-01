@@ -2,14 +2,16 @@
 
 Private Minispiele-Seite für zwei Personen, jede am eigenen Handy. Statische Webseite ohne eigenen Server, ohne Konten und ohne Schlüssel im Code.
 
-**32 Spiele, bei denen es um den Sieg geht:**
+**35 Spiele, bei denen es um den Sieg geht:**
 
-- Action: Hochstapler, Flattermann, Obstsalat, Becherwurf, Dart, Billard, Minigolf, Panzer-Duell, Reaktions-Duell
-- Strategie: Minensucher, Schiffe versenken, Schach, Vier gewinnt, Reversi, Dame, Mühle, Kalaha, Käsekästchen
+- Action: Tastenlauf, Hochstapler, Flattermann, Obstsalat, Becherwurf, Dart, Billard, Minigolf, Panzer-Duell, Reaktions-Duell
+- Strategie: Steckbrief, Neunmalklug, Minensucher, Schiffe versenken, Schach, Vier gewinnt, Reversi, Dame, Mühle, Kalaha, Käsekästchen
 - Köpfchen: Wortbombe, Emoji-Rätsel, Galgenmännchen, Zeichnen & Raten, Kennst du mich?, Quiz-Duell, Wortduell, Wortjagd, Stadt Land Fluss
 - Glück: Mäxchen, Schnick Schnack Schnuck, Letzte Karte, Würfel-Duell, Memory
 
-**10 Sachen zum gemeinsam Machen, ohne Sieger:** Leinwand, Puzzle, Ein Gedanke, Wellenlänge, Fingerspitzen, Faltmonster, Was machen wir?, Redestoff, Faltgeschichte, Glücksrad. Fertige Bilder lassen sich auf dem Handy sichern.
+**12 Sachen zum gemeinsam Machen, ohne Sieger:** Funkspruch, Sudoku, Leinwand, Puzzle, Ein Gedanke, Wellenlänge, Fingerspitzen, Faltmonster, Was machen wir?, Redestoff, Faltgeschichte, Glücksrad. Fertige Bilder lassen sich auf dem Handy sichern.
+
+**Spieleabend:** drei, fünf oder sieben kurze Spiele am Stück mit einem Gesamtsieger. Jeder darf einmal tauschen, das letzte Spiel zählt doppelt, bei Gleichstand entscheidet Schnick Schnack Schnuck. Auf Wunsch mit Einsatz. Welche Spiele gezogen werden, steht in `js/room/cup.js`.
 
 Jedes Spiel hat eine eigene Seite mit Einstellungen, Duell-Stand und Rekord. Rekorde liegen nur im Browser des jeweiligen Handys.
 
@@ -38,7 +40,7 @@ Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`)
 |---|---|
 | `sw.js`, `js/update.js`, `js/guard.js` | Schneller Start, Updates, Hilfe bei kaputtem Start |
 | `js/net/` | Verbindung und Verschlüsselung |
-| `js/room/` | Raum, Punktestand, Wiederverbinden, Übungsmodus |
+| `js/room/` | Raum, Punktestand, Wiederverbinden, Übungsmodus, Spieleabend (`cup.js`) |
 | `js/main.js`, `js/ui/` | Start, Lobby, Ergebnis, Bausteine |
 | `js/ui/art.js`, `DESIGN.md` | Plakate und Farben der Spiele, Regeln der Gestaltung |
 | `js/games/<spiel>/rules.js` | Regeln (ohne Oberfläche, laufen beim Ersteller) |
@@ -46,7 +48,7 @@ Auf der Startseite „Allein gegen Robo“ wählen. Der Bot (`js/games/bots.js`)
 
 ## Eigene Fragen und Wörter
 
-Einfach Zeilen ergänzen in `js/games/know/questions.js`, `quiz/questions.js`, `draw/words.js`, `word/words.js`, `talk/cards.js`, `swipe/ideas.js`, `wave/scales.js` oder `canvas/themes.js`. Das Repository ist öffentlich lesbar, also nichts Privates eintragen. Danach `VERSION` in `js/config.js` erhöhen. Das ältere Handy lädt dann von selbst neu, wenn ihr euch trefft.
+Einfach Zeilen ergänzen in `js/games/know/questions.js`, `quiz/questions.js`, `draw/words.js`, `word/words.js`, `talk/cards.js`, `swipe/ideas.js`, `wave/scales.js`, `code/words.js` oder `canvas/themes.js`. Das Repository ist öffentlich lesbar, also nichts Privates eintragen. Danach `VERSION` in `js/config.js` erhöhen. Das ältere Handy lädt dann von selbst neu, wenn ihr euch trefft.
 
 ## Neues Spiel ergänzen
 

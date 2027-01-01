@@ -3,7 +3,7 @@
 import { h, pc } from './dom.js';
 import { play, note, buzz } from './sound.js';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const TONE = [['#f23c22', '#ff9fca', '#fff3dc', '#ffc81e'], ['#2b55f5', '#92c9ff', '#fff3dc', '#ffc81e']], PARTY = ['#f23c22', '#2b55f5', '#ffc81e', '#ff9fca', '#fff3dc', '#0c8a5b'];
+const TONE = [['#f23c22', '#ff9fca', '#fff3dc', '#ffc81e'], ['#2b55f5', '#92c9ff', '#fff3dc', '#ffc81e']], PARTY = ['#f23c22', '#2b55f5', '#ffc81e', '#ff9fca', '#fff3dc', '#0a7f53'];
 let cv, g, bits = [], run = 0, last = 0;
 const center = (t) => { if (Array.isArray(t)) return t; const b = t.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
 function frame(now) {

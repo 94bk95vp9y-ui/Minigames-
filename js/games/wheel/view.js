@@ -2,7 +2,7 @@ import { h, fill, stage2d, pc } from '../../ui/kit.js';
 import { I } from '../../ui/icons.js';
 import { line } from '../../ui/type.js';
 import { MAX, SPIN } from './rules.js';
-const TINT = ['#f23c22', '#ffc81e', '#2b55f5', '#ff9fca', '#0c8a5b', '#ff8a2b', '#92c9ff', '#6b1233', '#4fd6a0', '#c5b0ff', '#fff3dc', '#8a4320'], LIGHT = new Set(['#f23c22', '#2b55f5', '#0c8a5b', '#6b1233', '#8a4320']);
+const TINT = ['#f23c22', '#ffc81e', '#2b55f5', '#ff9fca', '#0a7f53', '#ff8a2b', '#92c9ff', '#6b1233', '#4fd6a0', '#c5b0ff', '#fff3dc', '#8a4320'], LIGHT = new Set(['#f23c22', '#2b55f5', '#0a7f53', '#6b1233', '#8a4320']);
 export default function mount(root, api) {
   let v = null, from = 0, t0 = 0, last = -1, drag = null, off = 0, edit = false;
   const word = (w) => (w === '@0' ? api.names[0] : w === '@1' ? api.names[1] : w);

@@ -28,6 +28,11 @@ import { spot } from './darts/rules.js';
 import { letters } from './hangman/rules.js';
 import { PUZZLES } from './emoji/puzzles.js';
 import { around } from './mines/rules.js';
+import { LEN, READY } from './piano/rules.js';
+import * as nine from './nine/rules.js';
+import { FACES, ASK } from './who/rules.js';
+import { problem as jam } from './code/rules.js';
+import { TAGS } from './code/words.js';
 import { VALUES, MAX, rank } from './bluff/rules.js';
 import { norm } from './util.js';
 import { part } from './monster/robo.js';
@@ -123,6 +128,15 @@ const LEX = {
 };
 const BASE = [2, 5, 8, 11, 14, 17, 21, 14, 18, 20, 18, 8, 23];
 
+// Neunmalklug: spielt jeden Zug ein paarmal zufällig zu Ende und nimmt den, der am öftesten gewinnt.
+function solve9(v, p, lv) {
+  const copy = () => ({ c: [...v.c], w: [...v.w], go: v.go }), list = nine.can(v), sum = new Map(list.map((i) => [i, 0])), stop = performance.now() + 90; let n = 0; if (list.length === 1) return list[0];
+  for (; n < [3, 14, 60][lv] && performance.now() < stop; n++) for (const i of list) {
+    const s = copy(); nine.put(s, i, p); let q = 1 - p, e = nine.ended(s), k = 0; while (!e) { const l = nine.can(s); let best = l[Math.floor(R() * l.length)]; if (lv && k++ < 4) for (const j of l) { const t = s.c[j]; s.c[j] = q; const b = Math.floor(j / 9) * 9, hit = nine.LINES.some((z) => z.every((u) => s.c[b + u] === q)); s.c[j] = t; if (hit) { best = j; break; } } nine.put(s, best, q); q = 1 - q; e = nine.ended(s); }
+    sum.set(i, sum.get(i) + (e.winner === p ? 1 : e.winner < 0 ? 0.4 : 0));
+  }
+  return [...sum].sort((a, b) => b[1] - a[1] || R() - 0.5)[0][0];
+}
 export const BOTS = {
   bomb(v, m, s, p) {
     if (v.phase === 'load') return v.ok[p] ? null : { a: { t: 'ok' }, ms: 300 };
@@ -297,6 +311,32 @@ export const BOTS = {
   stack: (v, m, s, p) => climb(v, m, p, [[5, 13], [11, 26], [20, 44]], 1500, 2500),
   flap: (v, m, s, p) => climb(v, m, p, [[2, 8], [6, 17], [13, 34]], 1380, 1480),
   fruit: (v, m, s, p) => (v.out[p] ? null : { a: { t: 'n', n: v.num + 3 + int([20, 34, 56][m.lv]), top: Math.min(9, 1 + Math.floor(Math.sqrt(v.num / 26))), k: v.num > 150 && R() < 0.1 ? 1 : 0 }, ms: ms(1700, 3200) }),
+  // Funkspruch: Robo funkt Themen. Kennt er einen Hinweis nicht, schaut er meistens heimlich nach.
+  code(v, m, s, p) {
+    if (v.turn !== p) return null; const list = Object.entries(TAGS);
+    if (v.phase === 'hint') {
+      m.said ||= []; const aim = v.words.filter((w, i) => v.key[i] === 1 && !v.found[i]), bomb = v.words.filter((w, i) => v.key[i] === 2), rest = v.words.filter((w, i) => !v.key[i] && !v.found[i]);
+      const all = list.filter(([t, ws]) => !m.said.includes(t) && !jam(v.words, v.found, t) && !bomb.some((w) => ws.includes(w))).map(([t, ws]) => ({ t, n: aim.filter((w) => ws.includes(w)).length, bad: rest.filter((w) => ws.includes(w)).length })).filter((x) => x.n).sort((a, b) => (b.n - b.bad * 0.9) - (a.n - a.bad * 0.9) || R() - 0.5);
+      const b = all[m.lv ? 0 : int(Math.min(3, all.length))] || { t: 'Überraschung', n: 1 }; return { a: { t: 'clue', i: v.i, w: b.t, n: Math.min(7, b.n) }, ms: ms(2600, 4600), before: () => m.said.push(b.t) };
+    }
+    const w = norm(v.clue.w), tags = list.filter(([t, ws]) => norm(t) === w || ws.some((x) => norm(x) === w)), free = v.words.map((_, i) => i).filter((i) => !v.found[i] && !v.miss[p][i]), rate = (i) => tags.reduce((n, [t, ws]) => n + (ws.includes(v.words[i]) ? (norm(t) === w ? 3 : 1) : 0), 0), good = free.filter(rate).sort((a, b) => rate(b) - rate(a) || R() - 0.5), key = s.key[1 - p], aim = free.filter((i) => key[i] === 1), calm = free.filter((i) => key[i] === 0);
+    if (v.picks.length >= v.clue.n || (v.picks.length && tags.length && !good.length)) return { a: { t: 'stop', i: v.i }, ms: 1100 };
+    const k = good.length ? good[0] : R() < [0.7, 0.85, 0.95][m.lv] || !calm.length ? any(aim) : any(calm); return { a: { t: 'pick', i: v.i, k }, ms: ms(1700, 3000) };
+  },
+  sudoku(v, m, s, p) {
+    if (v.end) return null; if (v.err[p] > (m.err ?? 0)) { m.err = v.err[p]; m.slip = false; m.due = Date.now() + 2500; } if (m.cell === undefined || v.g[m.cell]) { const free = v.g.map((_, i) => i).filter((i) => !v.g[i]); m.cell = any(free); m.due = Date.now() + [15000, 10000, 5500][m.lv] * (0.7 + R() * 0.6); m.slip = R() < 0.06; }
+    return { a: { t: 'set', i: m.cell, v: m.slip ? 1 + (s.sol[m.cell] % 9) : s.sol[m.cell] }, ms: Math.max(700, m.due - Date.now()) };
+  },
+  piano(v, m, s, p) {
+    if (v.over || v.t[p] !== null) return null; if (m.tune !== v.seed) { m.tune = v.seed; m.go = Date.now() + READY; m.per = [360, 265, 190][m.lv] * (0.9 + R() * 0.2); }
+    const n = Math.min(LEN, v.num + 4), wait = (n - v.num) * m.per * (0.8 + R() * 0.4) + (R() < 0.05 ? 700 : 0) + Math.max(0, m.go - Date.now()); return { a: n === LEN ? { t: 'done', ms: Math.max(2500, Math.round(Date.now() + wait - m.go)) } : { t: 'n', n }, ms: wait };
+  },
+  nine(v, m, s, p) { if (v.turn !== p) return null; return { a: { i: solve9(v, p, m.lv) }, ms: ms(900, 1700) }; },
+  who(v, m, s, p) {
+    if (v.turn !== p) return null; if (v.phase === 'reply') return { a: { t: 'reply', a: 2 }, ms: 1500 };
+    const open = FACES.map((_, i) => i).filter((i) => !v.down[i]), all = open.length ? open : FACES.map((_, i) => i); if (v.phase === 'last' || all.length < 2) return { a: { t: 'guess', i: any(all) }, ms: ms(1800, 3200) };
+    const list = ASK.map((a, k) => [Math.abs(all.filter((i) => a[2](FACES[i])).length * 2 - all.length), k]).filter(([d]) => d < all.length).sort((a, b) => a[0] - b[0]); return { a: { t: 'ask', q: any(list.slice(0, [7, 4, 1][m.lv]))[1] }, ms: ms(2200, 4000) };
+  },
   mines(v, m, s, p) {
     if (v.turn !== p) return null; const n = v.open.length, shut = (i) => v.open[i] < 0, q = new Map(), sets = [];
     v.open.forEach((k, i) => { if (k < 1 || k > 8) return; const a = around(i, n), c = a.filter(shut), rest = k - a.filter((j) => v.open[j] > 8).length; if (c.length) sets.push([c, rest]); });

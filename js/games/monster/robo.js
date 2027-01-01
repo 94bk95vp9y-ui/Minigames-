@@ -3,7 +3,7 @@ import { pack, unpack } from '../ink.js';
 import { H, PEEK } from './rules.js';
 const K = '#17130e', R = Math.random, any = (a) => a[Math.floor(R() * a.length)];
 const line = (w, c, ...pts) => [['b', c, w], ['p', ...pts]], oval = (w, c, x, y, a, b = a, from = 0, to = 6.4) => line(w, c, ...Array.from({ length: 23 }, (_, i) => { const u = from + (to - from) * i / 22; return [x + Math.cos(u) * a, y + Math.sin(u) * b]; }).flat()), paint = (c, x, y) => [['f', c, Math.round(x), Math.round(y)]];
-const TONES = ['#0c8a5b', '#ff8a2b', '#7a3ff0', '#ff9fca', '#2b55f5', '#ffc81e', '#f23c22'];
+const TONES = ['#0a7f53', '#ff8a2b', '#7a3ff0', '#ff9fca', '#2b55f5', '#ffc81e', '#f23c22'];
 const eye = (x, y, r) => [oval(10, K, x, y, r), line(24, K, x + r * 0.2, y + 4)];
 const neck = (x, y, w) => [line(10, K, x - w, y, x - w, H + 8), line(10, K, x + w, y, x + w, H + 8)];
 const HEADS = [

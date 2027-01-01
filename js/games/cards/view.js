@@ -24,8 +24,8 @@ export default function mount(root, api) {
     deck.classList.toggle('can', my && !v.drew); deck.querySelector('b').textContent = v.stack ? `+${v.stack}` : '+1'; deck.classList.toggle('danger', !!v.stack && my);
     const ok = (k) => my && fits(k, v.top, v.color, v.stack) && (!v.drew || k.id === v.hand.at(-1).id);
     const sorted = [...v.hand].sort((a, b) => a.c - b.c || a.v.localeCompare(b.v));
-    const w = Math.min(root.clientWidth || 340, 480), small = window.innerHeight < 620, cw = small ? 52 : 62, rowsN = sorted.length > 20 ? 3 : sorted.length > 9 ? 2 : 1, per = Math.ceil(sorted.length / rowsN);
-    const lap = per > 1 ? Math.min(5, (w - 8 - per * cw) / (per - 1)) : 0;
+    const w = Math.min(hand.clientWidth || (root.clientWidth || 364) - 24, 480), small = window.innerHeight < 620, cw = small ? 52 : 62, rowsN = sorted.length > 20 ? 3 : sorted.length > 9 ? 2 : 1, per = Math.ceil(sorted.length / rowsN);
+    const lap = per > 1 ? Math.min(5, (w - per * cw) / (per - 1)) : 0;
     fill(hand, Array.from({ length: rowsN }, (_, r) => h('div.hrow', { class: rowsN > 2 ? 'tight' : '', style: { '--lap': `${lap}px` } }, sorted.slice(r * per, (r + 1) * per).map((k) => card(k, { class: ok(k) ? 'ok' : my ? 'no' : '', onclick: () => playCard(k) })))));
     if (choosing !== null && (!my || !v.hand.some((k) => k.id === choosing))) choosing = null;
     if (choosing !== null) fill(extra, h('div.colors', NAME.map((x, c) => h('button', { class: 'c' + c, 'aria-label': x, onclick: () => { api.act({ t: 'play', id: choosing, c }); choosing = null; paint(); } }, SHAPE[c]))));

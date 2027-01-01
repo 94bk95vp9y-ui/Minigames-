@@ -31,6 +31,8 @@ export function play(name) {
 // Tonleiter für Serien: jeder weitere Erfolg klingt eine Stufe höher.
 const STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33];
 export function note(k, vol = 1) { if (!sound.on || !ctx || ctx.state !== 'running') return; const f = 523.25 * 2 ** (STEPS[Math.max(0, Math.min(14, k))] / 12); sing([[f, 0, 0.16, 0.1 * vol], [f * 2, 0, 0.1, 0.04 * vol], [f * 3, 0.01, 0.05, 0.015 * vol]]); }
+// Ein Klavierton (MIDI-Nummer), auf Wunsch mit Bass darunter
+export function piano(n, bass) { if (!sound.on || !ctx || ctx.state !== 'running') return; const f = 440 * 2 ** ((n - 69) / 12); sing([[f, 0, 0.42, 0.13], [f * 2, 0, 0.22, 0.045], [f * 3, 0, 0.1, 0.02], ...(bass ? [[f / 4, 0, 0.5, 0.15]] : [])]); }
 function sing(list) {
   for (const [f, at, len, vol] of list) {
     const noisy = f === 'noise', o = noisy ? ctx.createBufferSource() : ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at;

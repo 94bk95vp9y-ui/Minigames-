@@ -6,10 +6,10 @@ import { W, H, L, RR, FLOOR, LINE, STONE, radius, ball, advance } from './physic
 const K = '#17130e', P = '#fff3dc', TINT = ['#8b1242', '#ff9fca', '#7a3ff0', '#ff8a2b', '#ffe25a', '#8a4320', '#00c27a', '#ffb394', '#ffc81e', '#6b3320', '#0b4435'];
 function fruit(g, l, x, y, r, a = 0, mood = 0) {
   g.save(); g.translate(x, y); g.scale(r / 10, r / 10); g.save(); g.rotate(a);
-  const c = (X, Y, R, f) => { g.fillStyle = f; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill(); }, leaf = (f = '#0c8a5b') => { g.fillStyle = f; g.beginPath(); g.ellipse(3.4, -10.6, 3.6, 1.8, -0.5, 0, 7); g.fill(); }, stem = () => { g.strokeStyle = K; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -8.5); g.quadraticCurveTo(0, -12, 2, -13); g.stroke(); };
+  const c = (X, Y, R, f) => { g.fillStyle = f; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill(); }, leaf = (f = '#0a7f53') => { g.fillStyle = f; g.beginPath(); g.ellipse(3.4, -10.6, 3.6, 1.8, -0.5, 0, 7); g.fill(); }, stem = () => { g.strokeStyle = K; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -8.5); g.quadraticCurveTo(0, -12, 2, -13); g.stroke(); };
   if (l === STONE) { g.fillStyle = K; g.beginPath(); for (let i = 0; i < 9; i++) { const q = i / 9 * 6.283; g.lineTo(Math.cos(q) * (i % 2 ? 10 : 9), Math.sin(q) * (i % 2 ? 9.4 : 10)); } g.fill(); }
   else {
-    if (l === 8) { g.fillStyle = '#0c8a5b'; for (const k of [-0.5, 0, 0.5]) { g.save(); g.rotate(k); g.beginPath(); g.moveTo(-2.4, -8); g.lineTo(0, -15); g.lineTo(2.4, -8); g.fill(); g.restore(); } }
+    if (l === 8) { g.fillStyle = '#0a7f53'; for (const k of [-0.5, 0, 0.5]) { g.save(); g.rotate(k); g.beginPath(); g.moveTo(-2.4, -8); g.lineTo(0, -15); g.lineTo(2.4, -8); g.fill(); g.restore(); } }
     if (l === 0 || l === 2 || l === 6 || l === 7) stem();
     c(0, 0, 10, TINT[l]); g.save(); g.beginPath(); g.arc(0, 0, 10, 0, 7); g.clip();
     if (l === 1) { g.fillStyle = P; for (const [X, Y] of [[-5, -3], [5, -3], [-7, 3], [7, 3], [0, -6], [-3, 7], [4, 7.5]]) { g.beginPath(); g.ellipse(X, Y, 0.7, 1.1, 0, 0, 7); g.fill(); } }

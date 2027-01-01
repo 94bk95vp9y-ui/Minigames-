@@ -2,6 +2,7 @@
 //   Farben und Plakatmotiv stehen in js/ui/art.js.   best: [Name des Rekords, Einheit, kleiner ist besser]
 //   rules: kurze Anleitung für die Spielseite   calm: Punkte oben nicht feiern
 import { GAMES } from './rules.js';
+import { CUP } from '../room/cup.js';
 // Die Ansichten werden erst geladen, wenn sie gebraucht werden. So startet die Seite schneller.
 const VIEWS = {
   connect: () => import('./connect/view.js'), know: () => import('./know/view.js'), reaction: () => import('./reaction/view.js'),
@@ -18,24 +19,36 @@ const VIEWS = {
   puzzle: () => import('./puzzle/view.js'), meld: () => import('./meld/view.js'), wave: () => import('./wave/view.js'),
   touch: () => import('./touch/view.js'), monster: () => import('./monster/view.js'), swipe: () => import('./swipe/view.js'),
   talk: () => import('./talk/view.js'), story: () => import('./story/view.js'), wheel: () => import('./wheel/view.js'),
+  piano: () => import('./piano/view.js'), nine: () => import('./nine/view.js'), who: () => import('./who/view.js'),
+  code: () => import('./code/view.js'), sudoku: () => import('./sudoku/view.js'),
 };
 const ready = {}, job = {};
 export const viewOf = (id) => ready[id];
-export const loadView = (id) => (job[id] ||= VIEWS[id]().then((m) => (ready[id] = m.default)).catch((e) => { delete job[id]; throw e; }));
+export const loadView = (id) => (!VIEWS[id] ? Promise.resolve() : job[id] ||= VIEWS[id]().then((m) => (ready[id] = m.default)).catch((e) => { delete job[id]; throw e; }));
 
 export const META = {
+  piano: { calm: true, name: 'Tastenlauf', tagline: 'Wer spielt schneller?', cat: 'action', neu: true, best: ['Höchstes Tempo', 'Tasten pro Sekunde'],
+    rules: ['Tippe immer auf die unterste schwarze Taste. Jeder Treffer spielt einen Ton der Melodie.', 'Falsche Bahn? Dann hängst du kurz fest.', 'Ihr spielt gleichzeitig dasselbe Stück. Wer zuerst am Ende ist, gewinnt.', 'Zwei Daumen sind schneller als einer.'] },
   stack: { calm: true, name: 'Hochstapler', tagline: 'Ein Tipp, eine Etage', cat: 'action', neu: true, best: ['Höchster Turm', 'Etagen'],
     rules: ['Ihr baut gleichzeitig. Tippe genau dann, wenn die Etage über dem Turm schwebt.', 'Was übersteht, bricht ab, und der Turm wird schmaler.', 'Perfekt getroffen: nichts geht verloren. Ab drei Perfekten in Folge wird er wieder breiter.', 'Die Linie zeigt, wie hoch der andere ist. Der höhere Turm gewinnt.'] },
   flap: { calm: true, name: 'Flattermann', tagline: 'Tippen, flattern, fluchen', cat: 'action', neu: true, best: ['Rekord', 'Tore'],
     rules: ['Jeder Tipp ist ein Flügelschlag. Flieg durch die Lücken.', 'Ihr habt dieselbe Strecke und seht einander als blassen Vogel.', 'Mit der Zeit wird es schneller und enger.', 'Wer weiter kommt, gewinnt.'] },
   fruit: { calm: true, name: 'Obstsalat', tagline: 'Gleiches Obst wird größer', cat: 'action', neu: true, best: ['Rekord', 'Punkte'],
     rules: ['Ziehe hin und her und lass los: Das Obst fällt.', 'Zwei gleiche Früchte verschmelzen zur nächstgrößeren. Ganz am Ende wartet die Melone.', 'Ab einem Apfel bekommt der andere einen Stein in die Kiste. Verschmelzen in der Nähe räumt Steine weg.', 'Die meisten Punkte gewinnen. Bleibt Obst über der Linie liegen, ist deine Kiste zu.'] },
+  who: { name: 'Steckbrief', tagline: 'Wen hat der andere?', cat: 'brett', neu: true,
+    rules: ['Ihr habt beide eine geheime Person und sucht die des anderen.', 'Stell reihum eine Frage. Wer nicht passt, klappt von selbst um.', 'Eigene Fragen gehen auch: „Würde sie im Stau singen?“ Dann klappst du selbst um.', 'Du weißt es? Leg dich fest. Liegst du falsch, ist dein Zug weg.'] },
+  nine: { name: 'Neunmalklug', tagline: 'Tic-Tac-Toe im Tic-Tac-Toe', cat: 'brett', neu: true,
+    rules: ['Neun kleine Felder bilden ein großes. Drei in einer Reihe gewinnen ein kleines Feld.', 'Der Clou: Die Stelle, auf die du setzt, bestimmt, in welchem kleinen Feld der andere spielen muss.', 'Ist das Feld schon fertig, darf er überall hin.', 'Wer drei kleine Felder in einer Reihe hat, gewinnt.'] },
   mines: { name: 'Minensucher', tagline: 'Diesmal willst du sie finden', cat: 'brett', neu: true, best: ['Längste Serie', 'Minen'],
     rules: ['Zahlen verraten, wie viele Minen direkt daneben liegen, auch schräg.', 'Du willst die Minen finden: Ein Treffer gehört dir und du bist nochmal dran.', 'Daneben? Dann ist der andere dran, und er sieht deine Zahl auch.', 'Wer hinten liegt, darf einmal das Radar nutzen: Es deckt 3 × 3 Felder auf.'] },
   rps: { name: 'Schnick Schnack Schnuck', tagline: 'Wer macht den Abwasch?', cat: 'gluck', neu: true, best: ['Längste Serie', 'Siege'],
     rules: ['Wählt gleichzeitig ein Zeichen. Aufgedeckt wird erst, wenn beide fertig sind.', 'Schere schlägt Papier, Papier schlägt Stein, Stein schlägt Schere.', 'Mit Brunnen: Schere und Stein fallen hinein, Papier deckt ihn zu.', 'Stellt einen Einsatz ein, dann geht es um etwas.'] },
   bluff: { name: 'Mäxchen', tagline: 'Würfeln und schamlos lügen', cat: 'gluck', neu: true, best: ['Lügen ertappt', ''],
     rules: ['Würfle verdeckt und sag einen Wert an, der höher ist als der letzte. Lügen ist erlaubt.', 'Der größere Würfel zählt zuerst: 6 und 4 sind 64. Darüber liegen die Pasche, ganz oben Mäxchen: 2 und 1.', 'Glaubt dir der andere, muss er dich überbieten. Ruft er „Lüge!“, wird aufgedeckt.', 'Wer falsch liegt, verliert ein Herz. Ein echtes Mäxchen anzuzweifeln kostet zwei.'] },
+  code: { co: true, name: 'Funkspruch', tagline: 'Ein Wort sagt alles', cat: 'zusammen', neu: true, best: ['Schnellste Mission', 'Funksprüche übrig'],
+    rules: ['20 Wörter liegen auf dem Tisch. Jeder sieht andere grüne Ziele, die der andere finden muss.', 'Funkt euch reihum ein einziges Wort und eine Zahl: „Wasser, 2“ für Anker und Welle.', 'Daneben getippt beendet den Zug. Die Bombe beendet alles.', 'Findet zusammen alle 11 Ziele, bevor die Funksprüche ausgehen.'] },
+  sudoku: { co: true, name: 'Sudoku', tagline: 'Ein Gitter, vier Hände', cat: 'zusammen', neu: true,
+    rules: ['Jede Zahl von 1 bis 9 kommt in jeder Zeile, jeder Spalte und jedem Kästchen genau einmal vor.', 'Ihr füllt dasselbe Gitter gleichzeitig. Feld antippen, Zahl antippen.', 'Ihr seht, wo der andere gerade grübelt. Falsches bleibt nicht stehen.', 'Notizen sieht nur, wer sie macht.'] },
   canvas: { name: 'Leinwand', tagline: 'Zusammen auf einem Blatt malen', cat: 'zusammen', co: true, neu: true,
     rules: ['Ihr malt gleichzeitig auf demselben Blatt und seht jeden Strich sofort.', 'Oben steht eine Idee. Der Würfel bringt eine neue, oder ihr ignoriert sie.', 'Rückgängig nimmt immer nur deinen eigenen letzten Strich zurück.', 'Am Ende könnt ihr das Bild auf dem Handy sichern.'] },
   puzzle: { name: 'Puzzle', tagline: 'Vier Hände, ein Bild', cat: 'zusammen', co: true, neu: true,
@@ -110,5 +123,8 @@ export const META = {
     rules: ['Decke zwei Karten auf. Gleich? Dann gehört dir das Paar und du bist nochmal dran.', 'Wer die meisten Paare hat, gewinnt.', 'Wirbelwind: Nach jedem dritten Fehlversuch tauschen zwei Karten den Platz.'] },
 };
 for (const [id, m] of Object.entries(META)) m.options = GAMES[id].options || {};
+// Kein einzelnes Spiel, sondern mehrere am Stück. Steht in der Lobby ganz oben.
+META.cup = { name: 'Spieleabend', tagline: 'Mehrere Spiele am Stück, ein Sieger', neu: true, options: CUP,
+  rules: ['Der Zufall sucht kurze Spiele aus. Ihr seht den ganzen Plan.', 'Jeder Sieg zählt einen Punkt, das letzte Spiel doppelt. Bei Gleichstand entscheidet Schnick Schnack Schnuck.', 'Passt dir ein Spiel nicht? Jeder darf einmal tauschen.', 'Wer verliert, löst den Einsatz ein.'] };
 export const CATS = { action: 'Action', brett: 'Strategie', worte: 'Köpfchen', gluck: 'Glück', zusammen: 'Zusammen' };
 export const LIST = Object.keys(CATS).flatMap((c) => Object.keys(META).filter((id) => META[id].cat === c));
