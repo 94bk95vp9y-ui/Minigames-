@@ -277,7 +277,7 @@ function linkText() {
 
 // ---------- Spieleabend: der Plan zwischen den Spielen ----------
 function renderCup() {
-  closeGame(); picked = null; const c = view.cup, was = screen?.name, s = setScreen('cup', () => ({ n: c.log.length, el: h('section.screen.evening.tone', { style: tone('cup') }) }));
+  closeGame(); picked = null; if (screen?.name !== 'cup') played('cup'); const c = view.cup, was = screen?.name, s = setScreen('cup', () => ({ n: c.log.length, el: h('section.screen.evening.tone', { style: tone('cup') }) }));
   const key = JSON.stringify([view.seq, c, view.players]), act = (x) => session.act({ t: 'cup', seq: view.seq, i: c.i, ...x }); loadView(c.ids[c.i] || 'cup').catch(() => {});
   if (s.key !== key) {
     const first = !s.key, top = s.el.querySelector('.strips')?.scrollTop; s.key = key;
@@ -299,13 +299,14 @@ function strength() { // Spielstärke von Robo
 }
 // Muster der Wand: w = ganze Breite, t = hoch, s = quer. Links und rechts versetzt wie geklebt.
 function pattern(n) { const out = n % 2 ? ['w'] : []; for (let k = n - out.length; k > 0;) { if (k >= 4) { out.push('t', 's', 't', 's'); k -= 4; } else { out.push('t', 't'); k -= 2; } } return out; }
+const played = (id) => store.set('gespielt', { ...store.get('gespielt'), [id]: 1 }); // „Neu“ steht nur, bis man es einmal gespielt hat
 // Mehrzeilige Titel brauchen die hohen Karten, sonst liegt das Motiv auf der Schrift.
 function arrange(ids) {
   const n = (id) => Math.min(3, TITLE[id]?.length || 1), rows = { 1: [], 2: [], 3: [] }, want = { s: [1, 2, 3], t: [3, 2, 1], w: [2, 3, 1] }; ids.forEach((id) => rows[n(id)].push(id));
   return pattern(ids.length).map((size) => [rows[want[size].find((k) => rows[k].length)].shift(), size]);
 }
 function card(id, size) {
-  const tally = h('span.tally'), isNew = META[id].neu && !view.tally[id] && !store.get('gespielt')?.[id], // „Neu“ gilt, bis ihr es einmal gespielt habt
+  const tally = h('span.tally'), isNew = META[id].neu && !view.tally[id] && !store.get('gespielt')?.[id],
     el = h('button.gcard.tone', { class: size + (TITLE[id]?.length > 1 ? ' two' : ''), style: tone(id), onclick: () => detail(id, el) }, nameOf('h3', id, size === 'w' ? 0.2 : 0.17, 1.25), h('span.ico', { svg: ART[id] }), tally, isNew && h('span.neu', 'Neu'));
   return { el, tally };
 }
@@ -454,7 +455,7 @@ function renderGame() {
   picked = null;
   const key = `${view.seq}/${view.game.v.series?.n ?? 0}`; // neuer Satz = frisches Brett
   if (!game || game.key !== key || screen?.name !== 'game') {
-    closeGame(); screen = null; if (view.phase === 'game') { store.set('gespielt', { ...store.get('gespielt'), [view.game.id]: 1 }); store.set('recent', [view.game.id, ...recent().filter((id) => id !== view.game.id)].slice(0, 6)); }
+    closeGame(); screen = null; if (view.phase === 'game') { played(view.game.id); store.set('recent', [view.game.id, ...recent().filter((id) => id !== view.game.id)].slice(0, 6)); }
     const m = view.me, chips = [m, 1 - m].map((p) => ({ p, num: h('b'), name: h('span'), sets: h('em') }));
     const net = h('div.netline'), status = h('p.status', { 'aria-live': 'polite' }), stage = h('div.stage');
     chips.forEach((c) => { c.el = h('div.chip', { class: pc(c.p) }, c.name, c.sets, c.num); });

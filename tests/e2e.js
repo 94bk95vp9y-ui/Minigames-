@@ -489,7 +489,7 @@ PARTS['Spieleabend: Plan, Tauschen, Neuladen, Sieger'] = async () => {
     await Promise.all([A, B].map((p) => p.getByRole('button', { name: /^Weiter/ }).first().evaluate((e) => e.click()))); await x.until('zurück im Plan', async () => (await x.room()).phase === 'cup');
   }
   const c = await cup(), w = c.w[0] > c.w[1] ? 0 : 1; assert.ok(c.over && c.w[0] !== c.w[1]); assert.equal(c.log.length, games); await (w ? B : A).getByRole('heading', { name: 'Du gewinnst den Abend!' }).waitFor(); await (w ? A : B).getByRole('heading', { name: `${w ? 'Lea' : 'Tom'} gewinnt den Abend!` }).waitFor(); await (w ? A : B).getByText('Du schuldest eine Massage').waitFor();
-  await A.getByText('Zur Lobby').tap(); await B.locator('.lobby').waitFor(); assert.equal((await x.room()).tally.cup.w[w], 1); return x;
+  await A.getByText('Zur Lobby').tap(); await B.locator('.lobby').waitFor(); assert.equal((await x.room()).tally.cup.w[w], 1); for (const p of [A, B]) assert.ok((await p.evaluate(() => JSON.parse(localStorage.getItem('wirzwei:gespielt')))).cup, 'Neu-Schild weg'); return x;
 };
 
 // Die Tastatur des Handys verkleinert den sichtbaren Bereich. Auf der Seite darf sich dabei nichts bewegen.
