@@ -9,6 +9,8 @@ import { common } from '../js/games/bomb/words.js';
 import { problem } from '../js/games/bomb/rules.js';
 import { load as loadWords } from '../js/games/bomb/words.js';
 import { lanes } from '../js/games/piano/rules.js';
+import { Well, empty, pack, unpack, SHAPES, fall } from '../js/games/klotz/engine.js';
+import { auto } from './klotz.js';
 import { can } from '../js/games/nine/rules.js';
 import { botMove } from '../js/games/bots.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -399,6 +401,30 @@ PARTS['Zusammen: Wörter, Wischen, Karten, Rad'] = async () => {
   await x.start('talk', { cards: 6 }); await A.locator('.tlove').tap(); await B.getByText('Tom mag die Frage').waitFor(); await B.locator('.tlove').tap(); await A.locator('.tlove', { hasText: 'Mögt ihr beide' }).waitFor(); for (let i = 0; i < 6; i++) { await wait(800); await (i % 2 ? A : B).locator('.foot .main').tap(); } await A.getByRole('heading', { name: 'Schön war’s' }).waitFor();
   await x.start('wheel', { set: 'zahlt' }); await B.getByRole('button', { name: 'Bearbeiten' }).tap(); await B.getByLabel('Neuer Vorschlag').fill('Oma'); await B.getByRole('button', { name: 'Dazu' }).tap(); await x.until('Vorschlag da', async () => (await x.s()).list.includes('Oma')); await B.getByRole('button', { name: 'Zurück zum Rad' }).tap(); await A.getByRole('button', { name: 'Drehen' }).tap(); await B.getByRole('button', { name: 'Nochmal drehen' }).waitFor(); await A.getByRole('button', { name: 'Fertig' }).tap(); await B.getByRole('heading', { name: 'Das Rad hat gesprochen' }).waitFor(); await B.getByRole('button', { name: 'Zur Lobby' }).tap(); await A.waitForSelector('.lobby');
   return x;
+};
+PARTS['Klotzen mit dem Finger'] = async () => {
+  const x = await pair(), { A, B } = x, key = (p, n) => p.locator('.kzkeys button').nth(n), well = async (p) => { const o = await p.evaluate(() => JSON.parse(localStorage.getItem('wirzwei:klotz'))); return o && { ...o.well, seed: o.seed, rows: unpack(o.well.rows, 10) }; };
+  // Wo der Stein nach dem Ablegen liegen müsste: von der Startspalte aus verschoben und gedreht
+  const expect = async (p, before, dx, r, go) => { const w = new Well((await x.s()).seed, before && { ...before, rows: pack(before.rows) }), want = w.rows.map((q) => [...q]), c = SHAPES[w.t][r], X = w.x + dx, y = fall(want, c, X, 0), n = w.count; await go(); await x.until('Stein liegt', async () => ((await well(p))?.count ?? 0) > n); const now = await well(p); for (const [a, b] of c) assert.ok(now.rows[y + b][X + a], `Stein ${w.t}, dx ${dx}, Drehung ${r}: Spalte ${X + a} leer\n${now.rows.slice(-7).map((q) => q.join("")).join("\n")}`); return now; };
+  await x.start('klotz', { mode: 'duel', wins: 1, tricks: true }); await A.evaluate(() => localStorage.removeItem('wirzwei:klotz')); await wait(1300); const field = '.kzfield', col = 10 / 106; // der Balken links ist 6 breit
+  let w = await expect(A, null, -2, 0, async () => { await key(A, 0).tap(); await key(A, 0).tap(); await key(A, 3).tap(); });
+  w = await expect(A, w, 3, 0, async () => { await line2(A, field, (q) => [0.3 + q * col * 3.05, 0.5], 12); await line2(A, field, (q) => [0.5, 0.35 + q * 0.3], 4); }); // ziehen, dann schnippen
+  const t3 = new Well((await x.s()).seed, { ...w, rows: pack(w.rows) }).t; w = await expect(A, w, 0, t3 === 2 ? 0 : 1, async () => { await A.locator(field).tap(); await line2(A, field, (q) => [0.5, 0.35 + q * 0.3], 4); }); // tippen dreht
+  const t4 = new Well((await x.s()).seed, { ...w, rows: pack(w.rows) }).t; await line2(A, field, (q) => [0.5, 0.6 - q * 0.3], 4); await wait(100); await key(A, 3).tap(); await x.until('abgelegt', async () => (await well(A)).hold === t4); // nach oben wischen legt ab
+  // B hat vier Reihen vorbereitet, den langen Stein geparkt und lädt die Seite neu: Alles ist noch da
+  const seed = (await x.s()).seed, full = new Well(seed); full.rows = [...empty(10, 15), ...Array.from({ length: 4 }, () => [2, 2, 2, 3, 3, 3, 4, 4, 4, 0])]; Object.assign(full, { hold: 1, trick: 'fog', count: 500 }); await B.evaluate(([seed, well]) => { clearInterval(window.__none); localStorage.setItem('wirzwei:klotz', JSON.stringify({ seed, sec: 4, seen: 0, hexed: {}, well })); }, [seed, full.save()]);
+  await B.reload(); await B.locator('.kz').waitFor(); await x.until('B wieder da', () => A.evaluate(() => window.__session.link().peer === 'online')); await wait(1500); await B.locator('.kzhold').tap(); await wait(80); await key(B, 2).tap(); for (let i = 0; i < 4; i++) await key(B, 1).tap(); await key(B, 3).tap();
+  await x.until('Vierer kommt an', async () => (await x.s()).sent[1] === 9); assert.equal((await x.s()).lines[1], 4); await A.waitForFunction(() => /im Anflug/i.test(document.querySelector('.status').textContent)); await key(A, 3).tap(); await x.until('graue Reihen', async () => (await well(A)).rows.filter((r) => r.filter((c) => c === 8).length === 9).length === 6);
+  await B.locator('.kztrick.on').tap({ force: true }); await x.until('Nebel fliegt', async () => (await x.s()).hex[0][0] === 'fog'); await B.locator('.kztrick:not(.on)').waitFor();
+  await Promise.all([auto(A, { noise: 9, speed: 140 }), auto(B, { noise: 2, speed: 240 })]); await x.until('zugeklotzt', () => ended(x), 60000); await finish(x, 'klotz');
+  // Genau beim Verlieren neu geladen: Die Niederlage kommt trotzdem an
+  await x.start('klotz', { mode: 'duel', wins: 1, tricks: true }); await wait(1300); const s2 = (await x.s()).seed, top = new Well(s2); top.rows = [...empty(10, 1), ...Array.from({ length: 18 }, () => [0, 2, 2, 2, 2, 2, 2, 2, 2, 2])]; top.count = 7; await B.evaluate(([seed, well]) => localStorage.setItem('wirzwei:klotz', JSON.stringify({ seed, sec: 4, seen: 0, hexed: {}, well })), [s2, top.save()]); await B.reload(); await x.until('Niederlage gemeldet', async () => (await x.room()).phase === 'result'); assert.equal((await x.room()).result.winner, 0); await finish(x, 'klotz neu geladen'); return x;
+};
+PARTS['Klotzen zusammen: ein Schacht, eine Ablage'] = async () => {
+  const x = await pair(), { A, B } = x, key = (p, n) => p.locator('.kzkeys button').nth(n);
+  await x.start('klotz', { mode: 'team' }); await wait(1400); const board = (p) => p.evaluate(() => (window.__session.view || window.__session.room.view(0)).game.v.b); await key(A, 3).tap(); await key(B, 3).tap(); await x.until('beide gelegt', async () => (await x.s()).at.join() === '1,1'); await wait(300); assert.equal(await board(A), await board(B)); assert.equal((await board(A)).replace(/[^bc]/g, '').length, 8);
+  const mine = (await x.s()).cur[0]; await A.locator('.kzhold').tap(); await x.until('in der Ablage', async () => (await x.s()).hold === mine); await B.locator('.kzhold svg').waitFor(); await B.locator('.kzhold').tap(); await x.until('B hat ihn genommen', async () => (await x.s()).cur[1] === mine); await key(B, 3).tap(); await x.until('und gelegt', async () => (await x.s()).at[1] === 2);
+  await A.evaluate(() => { window.__session.room.d.game.s.r.hearts = 1; }); await Promise.all([auto(A, { noise: 12, speed: 140 }), auto(B, { noise: 12, speed: 140 })]); await x.until('zusammen zu Ende', () => ended(x), 60000); assert.ok((await x.room()).result.co); await finish(x, 'klotz zusammen'); return x;
 };
 PARTS['Neue Duelle mit dem Finger'] = async () => {
   const x = await pair(), { A, B } = x, tap = async (p) => { const t = await finger(p); await t('touchStart', 190, 400); await t('touchEnd'); };

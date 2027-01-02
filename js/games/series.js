@@ -1,7 +1,7 @@
 // Macht aus einer einzelnen Partie eine Serie, z. B. "wer zuerst zwei Sätze hat".
 // Zwischen den Sätzen zeigt der Rahmen den Stand; beide tippen auf Weiter ({ t: '_next' }).
 //   target(opt): Punkte bis zum Gesamtsieg      gain(r, opt): Punkte für den Satz [a, b]
-const WINS = { label: 'Länge', values: [[1, '1 Satz'], [2, '2 Gewinnsätze'], [3, '3 Gewinnsätze']], def: 1 };
+export const WINS = { label: 'Länge', values: [[1, '1 Satz'], [2, '2 Gewinnsätze'], [3, '3 Gewinnsätze']], def: 1 };
 export function series(base, { def = 1, options, target = (o) => o.wins, gain = (r) => [+(r.winner === 0), +(r.winner === 1)] } = {}) {
   const into = (s) => { s.r.deadline = s.deadline; }, out = (s) => { s.deadline = s.r.deadline || 0; };
   const inner = (s, x) => ({ ...x, starter: (s.first + s.n) % 2 });

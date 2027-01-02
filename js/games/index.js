@@ -22,7 +22,7 @@ const VIEWS = {
   piano: () => import('./piano/view.js'), nine: () => import('./nine/view.js'), who: () => import('./who/view.js'),
   code: () => import('./code/view.js'), sudoku: () => import('./sudoku/view.js'), map: () => import('./map/view.js'),
   more: () => import('./more/view.js'), poker: () => import('./poker/view.js'), brag: () => import('./brag/view.js'),
-  gang: () => import('./gang/view.js'), time: () => import('./time/view.js'), tug: () => import('./tug/view.js'),
+  gang: () => import('./gang/view.js'), time: () => import('./time/view.js'), tug: () => import('./tug/view.js'), klotz: () => import('./klotz/view.js'),
 };
 const ready = {}, job = {};
 export const viewOf = (id) => ready[id];
@@ -43,6 +43,8 @@ export const META = {
     rules: ['Ihr bekommt beide dasselbe Ereignis. Wann war das?', 'Lege es an die richtige Stelle in deiner Reihe. Jahreszahlen musst du nicht wissen, nur davor oder danach.', 'Passt es, bleibt die Karte liegen. Wer zuerst genug Karten hat, gewinnt.'] },
   tug: { name: 'Tauziehen', tagline: 'Kopf schlägt Kraft', cat: 'quiz', neu: true, best: ['Längste Serie', 'richtig'],
     rules: ['Schnelle Fragen mit nur zwei Antworten: rechnen, zählen, Flaggen, Uhrzeiten und mehr.', 'Jede richtige Antwort zieht das Seil zu dir, jede falsche lässt es los.', 'Wer es ganz herüberzieht oder am Ende vorn liegt, holt den Satz.'] },
+  klotz: { calm: true, name: 'Klotzen', tagline: 'Nicht kleckern', cat: 'action', neu: true, best: ['Rekord zusammen', 'Reihen'],
+    rules: ['Dreh und schieb die fallenden Steine. Volle Reihen verschwinden.', 'Zwei oder mehr auf einmal landen als graue Reihen beim anderen. Vier sind der KLOTZ!', 'Ist etwas im Anflug? Volle Reihen wehren es ab.', 'Im Stern steckt eine Gemeinheit: Nebel, Erdbeben, dicker Klotz und mehr. Räum ihn weg und tippe sie an.', 'Wer oben anstößt, verliert den Satz. Zusammen teilt ihr euch Schacht, Ablage und drei Herzen.'] },
   piano: { calm: true, name: 'Tastenlauf', tagline: 'Wer spielt schneller?', cat: 'action', best: ['Höchstes Tempo', 'Tasten pro Sekunde'],
     rules: ['Tippe immer auf die unterste schwarze Taste. Jeder Treffer spielt einen Ton der Melodie.', 'Falsche Bahn? Dann hängst du kurz fest.', 'Ihr spielt gleichzeitig dasselbe Stück. Wer zuerst am Ende ist, gewinnt.', 'Zwei Daumen sind schneller als einer.'] },
   stack: { calm: true, name: 'Hochstapler', tagline: 'Ein Tipp, eine Etage', cat: 'action', best: ['Höchster Turm', 'Etagen'],

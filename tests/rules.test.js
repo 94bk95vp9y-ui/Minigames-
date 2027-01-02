@@ -45,6 +45,9 @@ import { GROUPS as GANG } from '../js/games/gang/groups.js';
 import { puzzle, solutions } from '../js/games/gang/make.js';
 import { DECKS } from '../js/games/time/events.js';
 import { tasks, KINDS } from '../js/games/tug/tasks.js';
+import * as K from '../js/games/klotz/engine.js';
+import { GATE, HEARTS } from '../js/games/klotz/rules.js';
+import { optionText } from '../js/games/util.js';
 
 const pick = (r, n) => Math.floor(r() * n);
 // Zufallszug für Spieler p, nur aus dem gebaut, was er sieht.
@@ -107,6 +110,7 @@ const BOTS = {
     const g = GANG[pick(r, GANG.length)].words, fit = v.board.map((w, i) => i).filter((i) => g.includes(v.board[i])); return { t: 'try', n: v.i, w: fit.length >= 4 ? fit.slice(0, 4) : [0, 1, 2, 3].map(() => pick(r, 16)) }; },
   time: (v, r) => (v.phase === 'show' ? { t: 'next', n: v.n } : { t: 'put', n: v.n, v: pick(r, v.line.length + 1) }),
   tug: (v, r) => ({ t: 'go', i: v.from, v: pick(r, 2) }),
+  klotz: (v, r) => (v.mode === 'team' ? (r() < 0.1 ? { t: 'swap', i: v.i } : { t: 'put', i: v.i - (r() < 0.05), r: pick(r, 4), x: pick(r, 13) - 1, y: pick(r, 6) - 2 }) : r() < 0.06 ? { t: 'hex', k: K.HEX[pick(r, 6)] } : { t: r() < 0.97 ? 'n' : 'out', i: v.i + 1, n: pick(r, 4), k: 9 - pick(r, 9), d: r() < 0.5 }),
   swipe: (v, r) => ({ t: 'swipe', i: v.n, yes: r() < 0.5 }),
   talk: (v, r) => ({ t: r() < 0.5 ? 'next' : r() < 0.5 ? 'love' : 'swap', n: v.i }),
   story: (v, r) => (v.phase === 'read' ? { t: 'next' } : { t: 'write', n: v.i, w: r() < 0.1 ? 'x' : 'ein Papagei' }),
@@ -440,4 +444,59 @@ test('Gestaltung: kein Spiel erbt aus Versehen Stile der übrigen Seiten', () =>
     const names = [...t.matchAll(/h\('[a-z0-9]*((?:\.[\w-]+)+)'/g)].flatMap((m) => m[1].slice(1).split('.')).concat([...t.matchAll(/(?:class(?:Name)?\s*[:=]|classList\.(?:add|toggle)\(|effect\()([^;\n]{0,160})/g)].flatMap((m) => [...m[1].matchAll(/['`]([^'`]*)['`]/g)].flatMap((q) => q[1].match(/[\w-]+/g) || [])));
     for (const n of new Set(names)) if (global.has(n)) bad.push(`${g}: .${n}`); }
   assert.deepEqual(bad, []);
+});
+
+// ---------- Klotzen ----------
+const field = (w, ...low) => K.empty(w, K.H + K.TOP - low.length).concat(low.map((r) => [...r].map((c) => parseInt(c, 36))));
+test('Klotzen: Steine, Drehen, Reihenfolge', () => {
+  const a = K.sequence(77), b = K.sequence(77), all = Array.from({ length: 700 }, (_, i) => a(i)); assert.deepEqual(b(699), all[699], 'beide bekommen dieselben Steine');
+  for (let i = 0; i < 700; i += 7) assert.deepEqual(all.slice(i, i + 7).map((q) => q.t).sort(), [1, 2, 3, 4, 5, 6, 7], 'alle sieben Steine, bevor sich einer wiederholt');
+  const stars = all.filter((q) => q.star >= 0).length; assert.ok(stars > 95 && stars < 145, `${stars} Sterne`); assert.ok(all.slice(0, 4).every((q) => q.star < 0));
+  for (const [t, r] of Object.entries(K.SHAPES)) for (const c of r) assert.equal(new Set(c.map(String)).size, t === '9' ? 9 : 4);
+  const e = K.empty(10); for (const t of [1, 2, 3, 4, 5, 6, 7, 9]) { const d = K.door(e, t, 5); assert.ok(d && K.free(e, K.SHAPES[t][0], d.x, d.y)); let q = { r: 0, ...d }; for (let i = 0; i < 4 && t !== 2 && t !== 9; i++) q = K.turned(e, t, q.r, q.x, q.y); assert.equal(q.r, 0); }
+  // An der Wand und am Boden dreht sich der lange Stein trotzdem
+  assert.ok(K.turned(e, 1, 1, -2, 8)); assert.ok(K.turned(e, 1, 0, 3, 17)); assert.equal(K.turned(e, 2, 0, 3, 3), null);
+  assert.deepEqual(K.unpack(K.pack(field(10, '123456789a')), 10), field(10, '123456789a'));
+});
+test('Klotzen: Reihen, Angriff, Abwehr, Strafreihen, Ende', () => {
+  const well = (rows, x) => { const w = new K.Well(5); w.rows = rows; Object.assign(w, { t: 1, star: -1, r: 1, x: x - 2, y: 2 }); w.y = w.ghost(); return w; };
+  const four = () => field(10, '2222022222', '3333033333', '4444044444', '5555055555'); let w = well(four(), 4), ev = w.lock(0); assert.equal(ev.n, 4); assert.ok(ev.clean); assert.equal(w.sent, 9, 'Vierer 4 und leeres Feld 5'); assert.equal(w.lines, 4); assert.equal(K.height(w.rows), 0);
+  w = well(field(10, '1000000000', '2222022222', '3333033333', '4444044444', '5555055555'), 4); ev = w.lock(0); assert.equal(ev.n, 4); assert.equal(w.sent, 4); assert.ok(w.b2b);
+  w = well(field(10, '1000000000', '2222022222', '3333033333', '4444044444', '5555055555'), 4); ev = w.lock(6); assert.equal(ev.block, 4, 'wehrt ab'); assert.equal(w.sent, 0); assert.equal(w.pending(6), 2); // der Rest kommt beim nächsten Stein ohne volle Reihe
+  const at = K.height(w.rows); w.y = w.ghost(); ev = w.lock(6, () => 0.35); assert.equal(ev.rise, 2); assert.equal(w.pending(6), 0); assert.ok(K.height(w.rows) >= at + 2); assert.equal(w.rows.at(-1)[3], 0); assert.equal(w.rows.at(-1).filter((c) => c === K.JUNK).length, 9);
+  const big = well(field(10), 4); assert.equal(big.lock(20).rise, K.BUFFER, 'nie mehr als sechs auf einmal'); assert.equal(big.pending(20), 14); big.y = big.ghost(); big.lock(20); big.y = big.ghost(); big.lock(20); assert.ok(big.out, 'zugeklotzt');
+  // Sterne: nur wenn die Reihe damit wirklich verschwindet
+  w = new K.Well(5); w.rows = field(10, '0000111111'); Object.assign(w, { t: 1, star: 2, r: 0, x: 0, y: 2 }); w.y = w.ghost(); ev = w.lock(0); assert.ok(ev.star); assert.equal(w.sent, 5);
+  // Gemeinheiten: Beben behält alle Kästchen, der Besen räumt drei Reihen, der dicke Klotz kommt als Nächstes
+  w = new K.Well(9); w.rows = field(10, '1100000000', '1110000222', '5555055550'); const n = () => w.rows.flat().filter(Boolean).length, old = n(); w.quake(); assert.equal(n(), old); assert.ok(w.rows.every((r) => r.length === 10)); w.sweep(); assert.equal(n(), 0); assert.equal(w.rows.length, 19);
+  w.fat = 1; assert.equal(w.ahead(3)[0].t, K.FAT); w.y = w.ghost(); w.lock(0); assert.equal(w.t, K.FAT); assert.equal(w.fat, 0); assert.ok(w.park()); assert.equal(w.hold, K.FAT); assert.equal(w.park(), false, 'nur einmal je Stein');
+  // Neu laden: genau derselbe Stand mit demselben Stein
+  w.y = w.ghost(); w.lock(3); const c = new K.Well(9, JSON.parse(JSON.stringify(w.save()))); assert.deepEqual([c.t, c.i, c.hold, c.lines, c.taken, K.pack(c.rows)], [w.t, w.i, w.hold, w.lines, w.taken, K.pack(w.rows)]); assert.deepEqual(c.ahead(3), w.ahead(3));
+  for (let i = 0; i < 300; i++) assert.ok(K.HEX.includes(K.draw(i % 17, 6))); assert.ok(Array.from({ length: 200 }, () => K.draw(2, 9)).every((k) => k !== 'broom'), 'kein Besen auf leerem Feld'); assert.equal(K.flood(100), 0); assert.ok(K.flood(200) > K.flood(130));
+});
+test('Klotzen: Duell über den Ersteller', () => {
+  const x = room(seeded(3)), act = (p, a) => x.act(p, { t: 'game', seq: x.d.seq, a }); x.act(0, { t: 'propose', g: 'klotz', o: { mode: 'duel', wins: 1, tricks: true } }); x.act(1, { t: 'accept', g: 'klotz' }); const v = (p) => x.view(p).game.v;
+  assert.equal(v(0).seed, v(1).seed); assert.ok(act(0, { t: 'n', i: 1, n: 2, k: 3 })); assert.equal(v(1).junk, 3); assert.equal(v(0).junk, 0); assert.equal(act(0, { t: 'n', i: 1, n: 2, k: 3 }), false, 'doppelt'); assert.equal(act(0, { t: 'n', i: 2, n: 1, k: 3 }), false);
+  assert.ok(act(1, { t: 'hex', k: 'fog' })); assert.deepEqual(v(0).hex, ['fog']); assert.equal(act(1, { t: 'hex', k: 'bombe' }), false); assert.ok(act(0, { t: 'n', i: 3, n: 2, k: 3, d: true })); assert.deepEqual(v(1).low, [true, false]);
+  assert.ok(act(1, { t: 'out', i: 1, n: 0, k: 0 })); assert.equal(x.d.phase, 'result'); assert.equal(x.d.result.winner, 0); assert.deepEqual(x.d.result.rows[1], ['Rübergeschickt', 3, 0]);
+  x.act(0, { t: 'lobby', seq: x.d.seq }); x.act(0, { t: 'propose', g: 'klotz', o: { mode: 'duel', wins: 1, tricks: false } }); x.act(1, { t: 'accept', g: 'klotz' }); assert.equal(act(0, { t: 'hex', k: 'fog' }), false, 'ohne Gemeinheiten');
+  const o = GAMES.klotz.options; assert.equal(optionText(o, { mode: 'team', wins: 2, tricks: true }).length, 1, 'zusammen gibt es weder Sätze noch Gemeinheiten'); assert.equal(optionText(o, { mode: 'duel', wins: 2, tricks: true }).length, 3);
+});
+// Zwei Handys am selben Schacht. Züge und Spielstände brauchen verschieden lange, trotzdem müssen alle am Ende dasselbe Feld sehen.
+test('Klotzen: gemeinsamer Schacht bleibt auch bei langsamer Leitung gleich', () => {
+  for (let run = 0; run < 25; run++) {
+    const r = seeded(run + 1), x = room(seeded(run + 50)), last = [null, null], up = [[], []], down = [[], []]; let now = 1e12, puts = 0, no = 0; x.act(0, { t: 'propose', g: 'klotz', o: { mode: 'team' } }, now); x.act(1, { t: 'accept', g: 'klotz' }, now);
+    const view = (p) => structuredClone(x.view(p, now).game?.v), shaft = [0, 1].map((p) => { const s = new K.Shaft(p, GATE[p]); s.sync(last[p] = view(p)); return s; }), lag = [0, 60 + run * 40];
+    for (let k = 0; k < 1500 && x.d.phase === 'game'; k++) {
+      now += 50; for (const p of [0, 1]) {
+        const s = shaft[p]; while (up[p][0]?.at <= now) { const { a } = up[p].shift(); if (x.act(p, { t: 'game', seq: x.d.seq, a }, now)) { puts++; if (x.d.phase === 'game') for (const q of [0, 1]) down[q].push({ at: now + lag[q], v: view(q) }); } else no++; }
+        while (down[p][0]?.at <= now) s.sync(last[p] = down[p].shift().v);
+        if (!s.out && r() < 0.16) { const q = K.best(s.rows, s.t, { mid: GATE[p], near: 1, noise: 1 }); Object.assign(s, { r: q.r, x: q.x, y: q.y }); assert.ok(K.free(s.rows, s.cells, s.x, s.y)); up[p].push({ at: now + lag[p], a: { t: 'put', i: s.i, r: s.r, x: s.x, y: s.y } }); s.lock(); } else if (!s.used && !s.out && r() < 0.01 && !up[p].length) { up[p].push({ at: now + lag[p], a: { t: 'swap', i: s.i } }); s.out = true; } // beim Tauschen wartet das Handy auf die Antwort
+      }
+    }
+    for (const p of [0, 1]) { for (const { a } of up[p].splice(0)) if (x.d.phase === 'game') x.act(p, { t: 'game', seq: x.d.seq, a }, now); } assert.ok(puts > 60, `${puts} Steine`); assert.ok(no <= puts * 0.03, `${no} von ${puts} abgelehnt`);
+    if (x.d.phase === 'game') for (const p of [0, 1]) { shaft[p].sync(view(p)); assert.equal(K.pack(shaft[p].rows), x.d.game.s.r.b); assert.equal(shaft[p].pend.length, 0); assert.equal(shaft[p].i, x.d.game.s.r.at[p]); if (!shaft[p].out) assert.equal(shaft[p].t, x.d.game.s.r.cur[p]); }
+    else { assert.equal(x.d.game.s.r.hearts, 0); assert.ok(x.d.result.co); }
+  }
+  assert.equal(HEARTS, 3);
 });

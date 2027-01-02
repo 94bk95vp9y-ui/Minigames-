@@ -365,7 +365,7 @@ const ahead = (id) => { loadView(id).catch(() => {}); if (id === 'bomb') import(
 function hub(id) {
   ahead(id);
   const mt = META[id], best = gameStats(id).best, t = view.tally[id] || [0, 0], m = view.me, o = 1 - m, opt = chosen(id);
-  const hintOf = {}, pick = (k, v) => { opt[k] = v; store.set('opt:' + id, opt); };
+  const hintOf = {}, rowOf = {}, only = () => { for (const [k, d] of Object.entries(mt.options)) if (d.when && rowOf[k]) rowOf[k].hidden = !d.when(opt); }, pick = (k, v) => { opt[k] = v; store.set('opt:' + id, opt); only(); };
   const go = () => {
     if (m === 0 && !there()) return; // ein Vorschlag des Gasts darf warten
     play('good'); if (m === 1) picked = null; // zurück zur Wand, dort klebt der Vorschlag
@@ -380,9 +380,10 @@ function hub(id) {
         h('p.tagline', mt.tagline),
         t[0] + t[1] > 0 && h('div.record', won(m, 'Du'), won(o, other())),
         mt.best && best !== null && h('p.bestline', `${mt.best[0]}: `, h('b', `${best}${mt.best[1] === '%' ? ' %' : mt.best[1] ? ' ' + mt.best[1] : ''}`)),
-        Object.entries(mt.options).sort((a, b) => !!b[1].info - !!a[1].info).map(([k, d]) => { const row = h('div.seg', { role: 'group', 'aria-label': d.label }, d.values.map(([v, text]) => h('button', { class: opt[k] === v ? 'on' : '', 'aria-pressed': String(opt[k] === v), onclick: (e) => { pick(k, v); play('tap'); if (d.info) hintOf[k].textContent = d.info[v]; [...row.children].forEach((x) => { x.classList.toggle('on', x === e.currentTarget); x.setAttribute('aria-pressed', String(x === e.currentTarget)); }); } }, text))); return h('div.optrow', h('label', d.label), row, d.info && (hintOf[k] = h('p.optinfo', d.info[opt[k]]))); }),
+        Object.entries(mt.options).sort((a, b) => !!b[1].info - !!a[1].info).map(([k, d]) => { const row = h('div.seg', { role: 'group', 'aria-label': d.label }, d.values.map(([v, text]) => h('button', { class: opt[k] === v ? 'on' : '', 'aria-pressed': String(opt[k] === v), onclick: (e) => { pick(k, v); play('tap'); if (d.info) hintOf[k].textContent = d.info[v]; [...row.children].forEach((x) => { x.classList.toggle('on', x === e.currentTarget); x.setAttribute('aria-pressed', String(x === e.currentTarget)); }); } }, text))); return rowOf[k] = h('div.optrow', h('label', d.label), row, d.info && (hintOf[k] = h('p.optinfo', d.info[opt[k]]))); }),
         h('h2', 'So geht’s'), h('ol.how', mt.rules.map((x) => h('li', h('span', x)))))),
     h('div.offer'), h('div.dock', h('button.btn.main.go', { onclick: go }, go2(session.solo ? (mt.co ? 'Ausprobieren' : 'Spielen') : m === 0 ? 'Starten' : 'Vorschlagen')))) }));
+  only();
 }
 const mini = (id) => h('div.mposter.tone', { style: tone(id) }, nameOf('h3', id, 0.19, 1.2), h('span.ico', { svg: ART[id] }));
 

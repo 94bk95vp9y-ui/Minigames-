@@ -1,6 +1,6 @@
 // Spieleabend: mehrere kurze Spiele am Stück. Jedes zählt einen Punkt, das letzte doppelt.
 // Steht es am Ende gleich, entscheidet Schnick Schnack Schnuck.
-const ACTION = { stack: { wins: 1 }, flap: { wins: 1 }, darts: { from: 170 }, fruit: { time: 2 }, cups: {}, golf: { holes: 4 }, tanks: { wins: 1 }, reaction: { rounds: 7 }, piano: { wins: 1 } };
+const ACTION = { stack: { wins: 1 }, flap: { wins: 1 }, darts: { from: 170 }, fruit: { time: 2 }, klotz: { wins: 1 }, cups: {}, golf: { holes: 4 }, tanks: { wins: 1 }, reaction: { rounds: 7 }, piano: { wins: 1 } };
 const HEAD = { mines: {}, connect: { wins: 1 }, boxes: { size: 5 }, mancala: { seeds: 3 }, reversi: {}, memory: {}, quiz: { size: 'short' }, word: { rounds: 3 }, emoji: { rounds: 6 }, hangman: { rounds: 2 }, hunt: { rounds: 1 }, bomb: { hearts: 2 }, nine: {}, who: {}, more: { lives: 3 }, map: { rounds: 5 }, poker: { hands: 5 }, brag: { goal: 2 }, gang: { puzzles: 1 }, time: { goal: 5 }, tug: { wins: 1 } };
 export const POOLS = { mix: { ...ACTION, ...HEAD, cards: { goal: 1 }, bluff: { hearts: 3 } }, action: ACTION, kopf: HEAD };
 export const TIE = 'rps';

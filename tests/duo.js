@@ -8,6 +8,7 @@ import { GAMES } from '../js/games/rules.js';
 import { botMove } from '../js/games/bots.js';
 import { load } from '../js/games/bomb/words.js';
 import { cleanOptions } from '../js/games/util.js';
+import { auto } from './klotz.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const PORT = +(process.env.PORT || 8600), LANES = +(process.env.LANES || 4), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Leitung mit 40 bis 160 ms Verzögerung je Richtung, Reihenfolge bleibt erhalten
@@ -19,7 +20,7 @@ const OPT = { chess: { time: 3 }, draw: { rounds: 2, time: 50 }, darts: { from: 
 const same = (v) => JSON.stringify(v, (k, x) => (k === 'left' && typeof x === 'number' ? 0 : x)); // laufende Uhr ausgenommen
 await web(PORT); await load();
 const phones = [await chromium.launch(), await chromium.launch()];
-const games = [...Object.keys(GAMES), 'quiz:wall', 'quiz:ko', 'quiz:team', 'gang:co'].filter((g) => !process.argv[2] || process.argv[2].split(',').includes(g.split(':')[0])), out = []; // Name:Spielart
+const games = [...Object.keys(GAMES), 'quiz:wall', 'quiz:ko', 'quiz:team', 'gang:co', 'klotz:team'].filter((g) => !process.argv[2] || process.argv[2].split(',').includes(g.split(':')[0])), out = []; // Name:Spielart
 
 async function lane(k) {
   const p0 = PORT + 100 + k * 10, errors = []; await broker(p0); await slow(p0 + 1, p0);
@@ -32,12 +33,14 @@ async function lane(k) {
     const [id, mode] = key.split(':'), t0 = Date.now(); let checks = 0, moves = 0, h; errors.length = 0;
     try {
       const o = cleanOptions(GAMES[id].options, { wins: 1, ...OPT[id], ...(mode && { mode }) }); await A.evaluate((a) => window.__session.act(a), { t: 'propose', g: id, o }); await B.getByText('Los geht’s').tap(); await Promise.all([A, B].map((p) => p.waitForSelector('.game')));
+      if (id === 'klotz') for (const p of [A, B]) await auto(p, { noise: mode ? 9 : 4, speed: 140 }); // hier spielen die Handys selbst, nicht der Test
       const mem = [{ lv: 1 }, { lv: 1 }], due = [null, null]; let old = '';
       for (;;) {
         const g = await guest(); h = await host();
         if (g.rev === h.d.rev && g.view) { assert.equal(same(g.view), same(h.b), 'Gast sieht anderen Stand'); checks++; }
         if (h.d.phase !== 'game') break;
         assert.ok(Date.now() - t0 < 230000, 'Partie dauert zu lange');
+        if (id === 'klotz') { moves = (h.d.game.s.r || h.d.game.s).at.reduce((a, b) => a + b); await wait(60); continue; }
         for (const p of [0, 1]) {
           const v = p ? g.view?.game?.v : h.a.game.v; if (!v || (p && g.view.seq !== h.d.seq)) continue; // Der Gast entscheidet nur nach dem, was bei ihm ankam
           const at = JSON.stringify([h.d.seq, v]); if (due[p]?.key === at) { if (Date.now() < due[p].at || due[p].sent) { if (due[p].sent && Date.now() - due[p].sent > 6000) due[p] = null; continue; } due[p].sent = Date.now(); moves++; await (p ? B : A).evaluate((a) => window.__session.act(a), { t: 'game', seq: h.d.seq, a: due[p].a }); continue; }

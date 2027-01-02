@@ -2,10 +2,10 @@
 
 Private Minispiele-Seite für zwei Personen, jede am eigenen Handy. Statische Webseite ohne eigenen Server, ohne Konten und ohne Schlüssel im Code.
 
-**42 Spiele, bei denen es um den Sieg geht:**
+**43 Spiele, bei denen es um den Sieg geht:**
 
 - Quiz: Mehr oder weniger, Fernweh, Schätzpoker, Große Klappe, Viererbande (auch zusammen), Zeitreise, Tauziehen, Quiz-Duell
-- Action: Tastenlauf, Hochstapler, Flattermann, Obstsalat, Becherwurf, Dart, Billard, Minigolf, Panzer-Duell, Reaktions-Duell
+- Action: Klotzen (auch zusammen), Tastenlauf, Hochstapler, Flattermann, Obstsalat, Becherwurf, Dart, Billard, Minigolf, Panzer-Duell, Reaktions-Duell
 - Strategie: Steckbrief, Neunmalklug, Minensucher, Schiffe versenken, Schach, Vier gewinnt, Reversi, Dame, Mühle, Kalaha, Käsekästchen
 - Köpfchen: Wortbombe, Emoji-Rätsel, Galgenmännchen, Zeichnen & Raten, Kennst du mich?, Wortduell, Wortjagd, Stadt Land Fluss
 - Glück: Mäxchen, Schnick Schnack Schnuck, Letzte Karte, Würfel-Duell, Memory

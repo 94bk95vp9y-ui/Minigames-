@@ -31,6 +31,7 @@ import fruit from './fruit/rules.js';
 import mines from './mines/rules.js';
 import rps from './rps/rules.js';
 import piano from './piano/rules.js';
+import klotz from './klotz/rules.js';
 import nine from './nine/rules.js';
 import who from './who/rules.js';
 import code from './code/rules.js';
@@ -54,4 +55,4 @@ import gang from './gang/rules.js';
 import time from './time/rules.js';
 import tug from './tug/rules.js';
 
-export const GAMES = { connect, know, reaction, draw, ships, memory, word, boxes, dice, cards, quiz, slf, pool, golf, tanks, chess, hunt, reversi, bomb, cups, darts, checkers, mill, mancala, hangman, emoji, stack, flap, fruit, mines, rps, bluff, canvas, puzzle, meld, wave, touch, monster, swipe, talk, story, wheel, piano, nine, who, code, sudoku, map, more, poker, brag, gang, time, tug };
+export const GAMES = { connect, know, reaction, draw, ships, memory, word, boxes, dice, cards, quiz, slf, pool, golf, tanks, chess, hunt, reversi, bomb, cups, darts, checkers, mill, mancala, hangman, emoji, stack, flap, fruit, mines, rps, bluff, canvas, puzzle, meld, wave, touch, monster, swipe, talk, story, wheel, piano, nine, who, code, sudoku, map, more, poker, brag, gang, time, tug, klotz };

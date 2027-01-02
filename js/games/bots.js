@@ -46,6 +46,7 @@ import { TOPICS as THEMES } from './brag/topics.js';
 import { plausible } from './brag/match.js';
 import { GROUPS } from './gang/groups.js';
 import { DECKS } from './time/events.js';
+import { brain } from './klotz/robo.js';
 
 // Ein Zug des Bots; Satzpausen bestätigt er immer.
 export function botMove(id, v, m, s, p) {
@@ -396,6 +397,7 @@ export const BOTS = {
   emoji(v, m, s, p) { if (v.phase === 'show') return next(v, p, { n: v.i }); return v.got[p] || v.quit[p] ? null : { a: { t: 'guess', n: v.i, w: PUZZLES[s.q].a }, ms: ms(...[[20000, 56000], [13000, 46000], [7000, 34000]][m.lv]) }; },
   stack: (v, m, s, p) => climb(v, m, p, [[5, 13], [11, 26], [20, 44]], 1500, 2500),
   flap: (v, m, s, p) => climb(v, m, p, [[2, 8], [6, 17], [13, 34]], 1380, 1480),
+  klotz: brain,
   fruit: (v, m, s, p) => (v.out[p] ? null : { a: { t: 'n', n: v.num + 3 + int([20, 34, 56][m.lv]), top: Math.min(9, 1 + Math.floor(Math.sqrt(v.num / 26))), k: v.num > 150 && R() < 0.1 ? 1 : 0 }, ms: ms(1700, 3200) }),
   // Funkspruch: Robo funkt Themen. Kennt er einen Hinweis nicht, schaut er meistens heimlich nach.
   code(v, m, s, p) {

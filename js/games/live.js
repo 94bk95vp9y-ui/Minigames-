@@ -3,8 +3,10 @@
 import { SKETCHES } from './draw/sketches.js';
 import { goal, STAGES, R } from './touch/rules.js';
 import { gates, speed, X } from './flap/rules.js';
+import { show } from './klotz/robo.js';
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const LIVE = {
+  klotz: { step: show },
   sudoku: { step(g, m, now, send) { if (m.cell !== undefined && m.shown !== m.cell && now > m.due - 5000) { m.shown = m.cell; send({ c: m.cell }); } }, fx() {} },
   touch: {
     step({ s }, m, now, send) {
